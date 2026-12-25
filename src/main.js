@@ -1,0 +1,255 @@
+import * as THREE from 'three';
+import { CFG } from './config.js';
+import { Run, STEP, distance, speedAt, strides } from './sim.js';
+import { loadHorse, Knight, aimLance, makeLance } from './knight.js';
+import { buildWorld } from './world.js';
+import * as audio from './audio.js';
+import { LANGS, detectLang, setLang, getLang, t } from './lang.js';
+
+const SHARE_URL = 'https://techgymjp.github.io/joust/';
+const $ = (id) => document.getElementById(id);
+const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
+const Q = touch ? CFG.quality.light : CFG.quality.full;
+const { lerp, smoothstep, clamp } = THREE.MathUtils;
+document.body.classList.toggle('touch', touch);
+
+const PLAYER = { a: '#1f6470', b: '#f3ead2', gold: '#e6b23c', dark: '#16343a', coat: '#5a5049', mane: '#1d1815' };
+const SQUIRE = { a: '#cf4a2c', b: '#f7eed8', gold: '#f0b93a', dark: '#5a1d14', coat: '#a5622f', mane: '#e9d3a4' };
+
+// 並び：自分は右の走路を奥へ、相手は左の走路を手前へ。お互いの左側ですれ違う
+const PX = 0.75, OX = -0.8, GX = 0.25, GZ = 0.2, SX = 0.32, SZ = 0.32;
+const YAW = Math.asin((PX + GZ - (OX + SZ)) / CFG.lance.length);
+const REACH = GX + CFG.lance.length * Math.cos(YAW) + SX;
+
+let renderer, scene, cam, me, foe, crowd, splinters, flyer, flag;
+let state = 'load', run = null, clock = 0, simT = 0, acc = 0, idle = 0, plays = 0, dirty = true, lastBreath = 0, fenced = false;
+let hit = null, replayT = 0;
+
+function setup() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: Q.antialias, powerPreference: 'high-performance' });
+  ratio = Math.min(devicePixelRatio || 1, Q.pixelRatio);
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(70, 1, 0.08, 600);
+  crowd = buildWorld(scene, Q);
+  me = new Knight(PLAYER); me.root.rotation.y = Math.PI / 2; me.root.position.x = PX;
+  foe = new Knight(SQUIRE); foe.root.rotation.y = -Math.PI / 2; foe.root.position.x = OX;
+  scene.add(me.root, foe.root);
+
+  const g = new THREE.TetrahedronGeometry(0.5); g.scale(0.09, 1, 0.07);
+  splinters = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#fff' }), Q.splinters);
+  const c = new THREE.Color();
+  for (let i = 0; i < Q.splinters; i++) splinters.setColorAt(i, c.set(['#efcf95', '#d9a860', PLAYER.a, PLAYER.b][i % 4]));
+  splinters.frustumCulled = false; scene.add(splinters);
+  flyer = new THREE.Group();
+  const l = makeLance(PLAYER), tip = l.userData.tip; tip.position.y = -(l.userData.cut + CFG.lance.length) / 2; flyer.add(tip); scene.add(flyer);
+
+  // 出走の合図の旗
+  flag = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), new THREE.MeshLambertMaterial({ color: '#e8ddc0' })); pole.position.y = 1.2;
+  const pen = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.62), new THREE.MeshLambertMaterial({ color: '#c8402f', side: THREE.DoubleSide })); pen.position.set(-0.46, 2.05, 0);
+  flag.add(pole, pen); scene.add(flag);
+  addEventListener('resize', resize); resize();
+}
+let ratio = 1;
+function resize() {
+  renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight; dirty = true;
+}
+// 縦画面でも横画面でも、見せたい横幅が入るようにする
+function lens(vertical, minHorizontal) {
+  const h = 2 * Math.atan(Math.tan(minHorizontal * Math.PI / 360) / cam.aspect) * 180 / Math.PI;
+  cam.fov = clamp(Math.max(cam.aspect > 1 ? vertical * 0.75 : vertical, h), 20, 100); cam.updateProjectionMatrix();
+}
+
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const hash = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+// ある時刻の試合場をそのまま組み立てる。再生も同じ関数で描く
+function place(tm) {
+  const T = run.meet, half = distance(T) + REACH / 2, x = distance(tm), ph = strides(tm), amp = Math.min(1, speedAt(tm) / 6);
+  me.root.position.z = half - x; foe.root.position.z = -half + x;
+  me.pose(ph, amp, clock); foe.pose(ph + 0.37, amp, clock);
+  const after = tm - T, broke = hit && after >= 0;
+  me.lance.userData.setBroken(!!broke);
+  const kick = broke ? Math.exp(-after * 3) * Math.sin(Math.min(after * 9, Math.PI)) : 0;
+  const pass = after > 0 && !hit ? smoothstep(after, 0, 0.35) * 0.55 : 0; // 外れたら相手に触れないよう外へ引く
+  aimLance(me.lance, run.degAt(Math.min(tm, T)) + kick * 13, YAW - kick * 0.16 - pass);
+  me.lance.position.set(GX - kick * 0.12, CFG.lance.gripY, GZ);
+  me.rider.rotation.z = -0.1 * amp + kick * 0.2;
+  // 相手は盾をじっと構え、槍は立てたまま走る
+  aimLance(foe.lance, 74, -0.12);
+  const lean = broke ? smoothstep(after, 0, 0.13) * (1 - smoothstep(after, 0.55, 1.5)) : 0;
+  foe.rider.rotation.set(0, lean * 0.35, lean * 0.72);
+  // 木片
+  splinters.visible = flyer.visible = !!broke && after < 2.2;
+  if (splinters.visible) {
+    for (let i = 0; i < Q.splinters; i++) {
+      const r = (k) => hash(i, k), a = after, grow = 0.35 + r(1) * 0.65, big = 0.1 + r(2) * r(2) * 0.42;
+      const vx = (r(3) - 0.55) * 6.5, vy = 0.6 + r(4) * 5.2, vz = (r(5) - 0.75) * 8;
+      const drag = (1 - Math.exp(-a * 1.8)) / 1.8;
+      _p.set(hit.x + vx * drag, Math.max(0.03, hit.y + (r(6) - 0.5) * 0.15 + vy * drag - 4.4 * a * a), hit.z + (r(7) - 0.2) * 0.9 + vz * drag);
+      _q.setFromEuler(_e.set(r(8) * 6 + a * (r(9) - 0.5) * 30, r(10) * 6, r(11) * 6 + a * (r(12) - 0.5) * 30));
+      splinters.setMatrixAt(i, _m.compose(_p, _q, _s.set(0.5 + grow, big, 0.5 + grow).multiplyScalar(state === 'after' ? smoothstep(_p.distanceTo(cam.position), 0.8, 2) : 1)));
+    }
+    splinters.instanceMatrix.needsUpdate = true;
+    const back = CFG.lance.length * 0.22;
+    flyer.position.set(hit.x + Math.sin(YAW) * back + 1.1 * after, Math.max(0.05, hit.y + 3.4 * after - 4.9 * after * after), hit.z + Math.cos(YAW) * back - 1.2 * after);
+    aimLance(flyer, hit.deg, YAW); flyer.quaternion.premultiply(_q.setFromEuler(_e.set(0, Math.PI / 2, 0)));
+    flyer.quaternion.premultiply(_q.setFromEuler(_e.set(after * 7, after * 2, after * -3)));
+  }
+  flag.position.set(PX + 1.25, 0, half - 5.5); flag.rotation.z = -smoothstep(tm, 0, 0.45) * 1.45;
+}
+
+function riderCam(tm) {
+  me.firstPerson(true); lens(70, 34);
+  const after = Math.max(0, tm - run.meet), sh = hit ? Math.exp(-after * 7) * 0.05 * (after > 0 ? 1 : 0) : 0;
+  cam.position.set(PX - 0.06 + Math.sin(clock * 91) * sh, 2.13 + me.bob * 0.35 + Math.sin(clock * 77) * sh, me.root.position.z + 0.75);
+  cam.rotation.set(-0.055 + sh * Math.sin(clock * 60) * 0.4, 0.08, 0, 'YXZ');
+}
+function sideCam(k) {
+  me.firstPerson(false); lens(48, 47);
+  const z = -0.55 + k * 0.35, up = cam.aspect < 1 ? -0.62 : -0.25;
+  cam.position.set(5.9 - k * 0.5, 2.15, z + 0.5); cam.lookAt(-0.3, 1.75 + up, z - 0.35);
+}
+function titleCam() {
+  me.root.visible = false; flag.visible = false; splinters.visible = flyer.visible = false;
+  foe.root.position.z = 0; foe.pose(0, 0, clock); aimLance(foe.lance, 84, 0); foe.rider.rotation.set(0, 0, Math.sin(clock * 1.1) * 0.012);
+  lens(44, 27);
+  const a = 0.62 + Math.sin(clock * 0.16) * 0.12, d = 6.2;
+  cam.position.set(OX + Math.sin(a) * d, 1.5, Math.cos(a) * d); cam.lookAt(OX, 1.72, 0);
+}
+
+// ---------- 進行 ----------
+function screen(name) {
+  for (const id of ['title', 'help', 'result']) $(id).hidden = id !== name;
+  $('hint').hidden = true;
+}
+function toTitle() { state = 'title'; run = null; hit = null; audio.setWind(0.12); screen('title'); dirty = true; }
+function begin() {
+  audio.unlock();
+  run = new Run(); hit = null; simT = 0; acc = 0; fenced = false; lastBreath = 0; plays++;
+  me.root.visible = flag.visible = true;
+  screen(null); $('hint').hidden = plays > 3;
+  state = 'run'; audio.play('horn', 0.5);
+}
+function impact() {
+  const r = run.result;
+  state = 'after'; run.pressed = false; audio.setWind(0.25);
+  if (r.hit) {
+    hit = { x: OX + SZ, y: r.tipY, z: -REACH / 2 + SX, deg: run.degAt(run.meet) };
+    audio.play('crack', r.zone === 'arm' ? 0.85 : 1.15); audio.play('clank', r.zone === 'perfect' ? 0.55 : 0.3); audio.play('cheer', { 1: 0.35, 2: 0.6, 3: 0.9 }[r.points] * (r.zone === 'perfect' ? 1.3 : 1));
+    navigator.vibrate?.(r.points === 3 ? [70, 30, 40] : 45);
+    $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+  } else audio.play('whoosh', 0.9);
+}
+function startReplay() {
+  state = 'replay'; replayT = run.meet - CFG.replay.before;
+  document.body.classList.add('replay');
+}
+function endReplay() {
+  if (state !== 'replay') return;
+  state = 'result'; replayT = run.meet + (hit ? CFG.replay.after : CFG.replay.missAfter);
+  document.body.classList.remove('replay');
+  const r = run.result;
+  $('r-name').textContent = t(r.zone); $('r-pts').textContent = t('pts', { n: r.points }); $('r-why').textContent = t('w_' + r.why);
+  $('result').dataset.zone = r.hit ? r.zone : 'miss';
+  $('dot').setAttribute('cy', 60 - clamp(r.d, -0.75, 0.62) * 80);
+  $('toast').hidden = true; screen('result'); dirty = true;
+  $('again').focus({ preventScroll: true });
+}
+
+const press = (v) => {
+  if (state === 'run') { run.pressed = v; if (v) $('hint').hidden = true; } else if (v && state === 'replay' && replayT > run.meet - CFG.replay.before + 0.03) endReplay();
+};
+addEventListener('pointerdown', (e) => { if (e.target.closest('.screen')) return; audio.unlock(); if (e.button === 0) press(true); });
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => press(false));
+document.addEventListener('visibilitychange', () => press(false));
+addEventListener('keydown', (e) => { if (e.code !== 'Space' || !(state === 'run' || state === 'after' || state === 'replay')) return; e.preventDefault(); if (!e.repeat) press(true); });
+addEventListener('keyup', (e) => { if (e.code === 'Space') { if (state === 'run') e.preventDefault(); press(false); } });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- 毎フレーム ----------
+let last = 0, slow = 0, frames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = (now - last) / 1000;
+  if (touch && state === 'title' && raw < 0.03) return; // 待っている間は半分のコマ数
+  last = now;
+  const dt = Math.min(raw, 0.05); clock += dt;
+  if (state === 'title') { if (!$('help').hidden && !dirty) return; crowd(clock, 0); titleCam(); }
+  else if (state === 'run' || state === 'after') {
+    tune(raw);
+    if (state === 'run') {
+      acc += dt;
+      while (acc >= STEP && !run.result) {
+        acc -= STEP; run.step();
+        for (let i = 0; i < run.hooves; i++) audio.play('hoof', 0.55 + Math.random() * 0.12, 0.92 + Math.random() * 0.16);
+      }
+      simT = run.t; sounds();
+      if (run.result) impact();
+    } else {
+      const a = strides(simT); simT += dt;
+      if (Math.floor(strides(simT) * 2) > Math.floor(a * 2)) audio.play('hoof', 0.35);
+    }
+    place(simT); riderCam(simT); crowd(clock, hit ? 1 : 0);
+    if (state === 'after' && simT > run.meet + (hit ? 0.62 : 0.5)) startReplay();
+  } else if (state === 'replay') {
+    const from = run.meet - CFG.replay.before, to = run.meet + (hit ? CFG.replay.after : CFG.replay.missAfter), was = replayT;
+    replayT += dt * CFG.replay.rate;
+    if (hit && was < run.meet && replayT >= run.meet) audio.play('crack', 0.6, 0.7);
+    place(Math.min(replayT, to)); sideCam((replayT - from) / (to - from)); crowd(clock, hit ? 1 : 0);
+    if (replayT >= to + (hit ? 0.05 : 0.16)) endReplay();
+  } else if (state === 'result') {
+    if (!dirty) return; // 止まった1枚なので描き直さない
+    place(replayT); sideCam(1);
+  }
+  dirty = false;
+  renderer.render(scene, cam);
+}
+function sounds() {
+  const left = run.meet - simT;
+  audio.setWind(left < 0.9 ? 0 : 0.18 + 0.3 * speedAt(simT) / CFG.run.speed);
+  if (left > 1 && simT - lastBreath > 1.15) { lastBreath = simT; audio.play('breath', 0.35 + run.tired * 0.4, 0.95 + run.tired * 0.25); }
+  if (left > 1 && run.hooves && Math.random() < 0.35) audio.play('armor', 0.16, 0.9 + Math.random() * 0.3, 0.3);
+  if (run.fence && !fenced) { fenced = true; audio.play('thunk', 0.7); }
+}
+// 重い端末では解像度を下げる
+function tune(raw) {
+  if (raw > 0.2) return;
+  slow += raw; if (++frames < 45) return;
+  if (slow / frames > 0.0215 && ratio > Q.minPixelRatio) { ratio = Math.max(Q.minPixelRatio, ratio * 0.8); resize(); }
+  slow = frames = 0;
+}
+
+// ---------- 画面の部品 ----------
+$('start').onclick = begin; $('again').onclick = begin; $('home').onclick = toTitle;
+$('how').onclick = () => { audio.unlock(); screen('help'); }; $('back').onclick = () => screen('title');
+$('sound').checked = audio.soundOn(); $('sound').onchange = (e) => { audio.unlock(); audio.setSound(e.target.checked); };
+for (const [v, n] of LANGS) $('lang').add(new Option(n, v));
+setLang(detectLang()); $('lang').value = getLang();
+$('lang').onchange = (e) => setLang(e.target.value, true);
+$('share').onclick = async () => {
+  const r = run.result, text = t('shareText', { r: t(r.zone), p: t('pts', { n: r.points }) }) + ' #techgym';
+  if (navigator.share) try { await navigator.share({ title: t('title'), text, url: SHARE_URL }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  const full = `${text} ${SHARE_URL}`, box = $('toast');
+  let ok = true;
+  try { await navigator.clipboard.writeText(full); } catch { ok = false; }
+  box.textContent = ok ? t('copied') : full; box.hidden = false;
+};
+
+(async () => {
+  const bar = (v) => { $('bar').style.width = `${v * 100}%`; };
+  try {
+    await loadHorse('assets/horse.bin'); bar(0.3);
+    await audio.loadAudio((v) => bar(0.3 + v * 0.5));
+    setup(); bar(0.9);
+    // 当たった瞬間に引っかからないよう、全部の絵を先に一度描いておく
+    run = new Run(CFG.run.meetMin); run.history = [2];
+    hit = { x: OX + SZ, y: 1.86, z: 0, deg: 2 };
+    place(run.meet + 0.1); sideCam(1); renderer.render(scene, cam); riderCam(run.meet + 0.1); renderer.render(scene, cam);
+    bar(1); $('load').hidden = true; toTitle(); requestAnimationFrame(frame);
+  } catch (e) { console.error(e); $('load').textContent = t('error'); }
+})();
+
+// 自動テスト用
+if (new URLSearchParams(location.search).has('test')) window.__joust = { get state() { return state; }, get run() { return run; }, CFG, info: () => renderer.info.render, press };

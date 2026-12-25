@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>馬上槍試合</title>
+<meta name="description" content="槍は一度下ろしたら戻せない。馬の揺れを読み、すれ違う一瞬に盾を突く3Dゲーム。">
+<meta name="theme-color" content="#16343a">
+<meta property="og:title" content="馬上槍試合 / Jousting: Knight Tournament">
+<meta property="og:description" content="槍は一度下ろしたら戻せない。 Lower your lance. No going back.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://techgymjp.github.io/joust/">
+<meta property="og:image" content="https://techgymjp.github.io/joust/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<link rel="modulepreload" href="vendor/three/three.module.min.js">
+<link rel="preload" href="assets/horse.bin" as="fetch" crossorigin>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="flash"></div>
+<p id="hint" data-t="hint" hidden></p>
+
+<div id="load" class="screen"><p data-t="loading"></p><div class="track"><div id="bar"></div></div></div>
+
+<main id="title" class="screen" hidden>
+  <h1 data-t="title"></h1>
+  <div class="foot">
+    <button id="start" class="main" data-t="start"></button>
+    <button id="how" data-t="how"></button>
+  </div>
+</main>
+
+<section id="help" class="screen" hidden>
+  <div class="sheet">
+    <h2 data-t="how"></h2>
+    <ul>
+      <li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li>
+      <li class="pc" data-t="pc"></li>
+    </ul>
+    <dl>
+      <div><dt data-t="shield"></dt><dd>3</dd></div>
+      <div><dt data-t="chest"></dt><dd>2</dd></div>
+      <div><dt data-t="arm"></dt><dd>1</dd></div>
+      <div><dt data-t="miss"></dt><dd>0</dd></div>
+    </dl>
+    <label class="row"><span data-t="language"></span><select id="lang"></select></label>
+    <label class="row"><span data-t="sound"></span><input id="sound" type="checkbox"></label>
+    <button id="back" class="main" data-t="back"></button>
+  </div>
+</section>
+
+<section id="result" class="screen" hidden>
+  <div class="sheet">
+    <div class="score">
+      <svg viewBox="0 0 90 120" aria-hidden="true">
+        <path class="man" d="M33 1h24v18q18 3 22 16l3 60H8l3-60q4-13 22-16z"/>
+        <path class="sh" d="M27 40q18-5 36 0v18q-1 15-18 24q-17-9-18-24z"/>
+        <path class="di" d="M45 49l9 11-9 11-9-11z"/>
+        <path class="fe" d="M0 101h90v19H0z"/>
+        <circle id="dot" cx="45" cy="60" r="6"/>
+      </svg>
+      <div><h2 id="r-name"></h2><p id="r-pts"></p></div>
+    </div>
+    <p id="r-why"></p>
+    <button id="again" class="main" data-t="again"></button>
+    <div class="two"><button id="share" data-t="share"></button><button id="home" data-t="home"></button></div>
+    <p id="toast" role="status" hidden></p>
+  </div>
+</section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
