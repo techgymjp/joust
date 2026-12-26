@@ -20,6 +20,24 @@
 | `src/music.js` | BGM（自作曲をその場で合成） |
 | `src/audio.js` | 音の合成。始まる前にすべて作り終える |
 | `assets/horse.bin` | 自社の流鏑馬の馬モデルを軽く焼いたもの（馬具・よろい・試合場は新規） |
+| `assets/knight.bin` | よろい・鞍・馬着・たてがみ。`tools/build_knight.py` で作る |
+| `assets/*.webp` `assets/world.bin` | 空・森・天幕・観客席・観客・地面。光と影は計算済み。`tools/build_world.py` で描き、`tools/pack_world.py` でまとめる |
+
+### 絵を作り直すとき
+
+Blender を Python から使います（`pip install bpy numpy scipy pillow numba`）。ゲームを動かすだけなら不要です。よその素材は使っていません。
+
+```bash
+python tools/build_knight.py
+```
+
+```bash
+python tools/build_world.py /tmp/world
+```
+
+```bash
+python tools/pack_world.py /tmp/world
+```
 
 ## 守ること
 

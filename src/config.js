@@ -34,7 +34,7 @@ export const CFG = {
   replay: { before: 0.2, after: 0.13, missAfter: 0, rate: 0.16 },
   // 弱い端末向け。タッチ端末は light を使う
   quality: {
-    light: { pixelRatio: 1.4, minPixelRatio: 0.8, crowd: 84, splinters: 26, trees: 26, tufts: 0, antialias: false },
-    full: { pixelRatio: 2, minPixelRatio: 1, crowd: 170, splinters: 70, trees: 60, tufts: 900, antialias: true },
+    light: { pixelRatio: 1.5, minPixelRatio: 0.8, crowd: 150, splinters: 30, dust: 24, tufts: 500, shadow: 768, aniso: 4, antialias: true },
+    full: { pixelRatio: 2, minPixelRatio: 1, crowd: 300, splinters: 80, dust: 48, tufts: 3000, shadow: 2048, aniso: 8, antialias: true },
   },
 };

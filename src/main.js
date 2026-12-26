@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Run, STEP, distance, speedAt, strides } from './sim.js';
 import { loadHorse, Knight, aimLance, makeLance } from './knight.js';
-import { buildWorld } from './world.js';
+import { buildWorld, loadWorld } from './world.js';
 import * as audio from './audio.js';
 import { LANGS, detectLang, setLang, getLang, t } from './lang.js';
 
@@ -13,35 +13,47 @@ const Q = touch ? CFG.quality.light : CFG.quality.full;
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 document.body.classList.toggle('touch', touch);
 
-const PLAYER = { a: '#1f6470', b: '#f3ead2', gold: '#e6b23c', dark: '#16343a', coat: '#5a5049', mane: '#1d1815' };
-const SQUIRE = { a: '#cf4a2c', b: '#f7eed8', gold: '#f0b93a', dark: '#5a1d14', coat: '#a5622f', mane: '#e9d3a4' };
+const PLAYER = { a: '#124a58', b: '#d9cba6', gold: '#b8862b', dark: '#0f2a30', coat: '#2e2119', points: '#0d0a08', mane: '#17110d' };
+const SQUIRE = { a: '#9c2417', b: '#ded0ac', gold: '#c18d2c', dark: '#3d120c', coat: '#6b3417', points: '#120c09', mane: '#1c120c' };
 
 // 並び：自分は右の走路を奥へ、相手は左の走路を手前へ。お互いの左側ですれ違う
 const PX = 0.75, OX = -0.8, GX = 0.25, GZ = 0.2, SX = 0.32, SZ = 0.32;
 const YAW = Math.asin((PX + GZ - (OX + SZ)) / CFG.lance.length);
 const REACH = GX + CFG.lance.length * Math.cos(YAW) + SX;
 
-let renderer, scene, cam, me, foe, crowd, splinters, flyer, flag;
+let renderer, scene, cam, me, foe, world, dust, splinters, flyer, flag;
 let state = 'load', run = null, clock = 0, simT = 0, acc = 0, idle = 0, plays = 0, dirty = true, lastBreath = 0, fenced = false;
 let hit = null, replayT = 0;
 
 function setup() {
   renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: Q.antialias, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
+  renderer.shadowMap.enabled = !!Q.shadow; renderer.shadowMap.type = THREE.PCFShadowMap;
   ratio = Math.min(devicePixelRatio || 1, Q.pixelRatio);
   scene = new THREE.Scene();
-  cam = new THREE.PerspectiveCamera(70, 1, 0.08, 600);
-  crowd = buildWorld(scene, Q);
+  cam = new THREE.PerspectiveCamera(70, 1, 0.08, 2500);
+  world = buildWorld(scene, renderer, Q);
   me = new Knight(PLAYER); me.root.rotation.y = Math.PI / 2; me.root.position.x = PX;
   foe = new Knight(SQUIRE); foe.root.rotation.y = -Math.PI / 2; foe.root.position.x = OX;
   scene.add(me.root, foe.root);
 
   const g = new THREE.TetrahedronGeometry(0.5); g.scale(0.09, 1, 0.07);
-  splinters = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#fff' }), Q.splinters);
+  splinters = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#fff' }), Q.splinters); splinters.castShadow = true;
   const c = new THREE.Color();
-  for (let i = 0; i < Q.splinters; i++) splinters.setColorAt(i, c.set(['#efcf95', '#d9a860', PLAYER.a, PLAYER.b][i % 4]));
+  for (let i = 0; i < Q.splinters; i++) splinters.setColorAt(i, c.set(['#d9b277', '#b98a4d', PLAYER.a, PLAYER.b][i % 4]));
   splinters.frustumCulled = false; scene.add(splinters);
   flyer = new THREE.Group();
   const l = makeLance(PLAYER), tip = l.userData.tip; tip.position.y = -(l.userData.cut + CFG.lance.length) / 2; flyer.add(tip); scene.add(flyer);
+
+  // ひづめが蹴り上げる土ぼこり
+  const dt = document.createElement('canvas'); dt.width = dt.height = 64; const dc = dt.getContext('2d');
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 3 + (i * 7) % 15, x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r, q = dc.createRadialGradient(x, y, 0, x, y, 14); q.addColorStop(0, 'rgba(255,255,255,.13)'); q.addColorStop(1, 'rgba(255,255,255,0)'); dc.fillStyle = q; dc.fillRect(0, 0, 64, 64); }
+  const dg = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)); dg.instanceCount = Q.dust;
+  dg.setAttribute('puff', new THREE.InstancedBufferAttribute(new Float32Array(Q.dust * 4), 4)); dg.setAttribute('fade', new THREE.InstancedBufferAttribute(new Float32Array(Q.dust), 1));
+  dust = new THREE.Mesh(dg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: new THREE.CanvasTexture(dt) } },
+    vertexShader: 'attribute vec4 puff; attribute float fade; varying vec2 u; varying float f; void main() { u = uv; f = fade; vec4 p = viewMatrix * vec4(puff.xyz, 1.); p.xy += position.xy * puff.w; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform sampler2D map; varying vec2 u; varying float f; void main() { gl_FragColor = vec4(.60, .47, .32, texture2D(map, u).a * f);\n#include <colorspace_fragment>\n}' }));
+  dust.frustumCulled = false; dust.renderOrder = 5; scene.add(dust);
 
   // 出走の合図の旗
   flag = new THREE.Group();
@@ -97,7 +109,23 @@ function place(tm) {
     aimLance(flyer, hit.deg, YAW); flyer.quaternion.premultiply(_q.setFromEuler(_e.set(0, Math.PI / 2, 0)));
     flyer.quaternion.premultiply(_q.setFromEuler(_e.set(after * 7, after * 2, after * -3)));
   }
+  puffs(tm, half);
+  world.focus((PX + OX) / 2, state === 'run' || state === 'after' ? me.root.position.z - 1.8 : (me.root.position.z + foe.root.position.z) / 2 - 0.4);
   flag.position.set(PX + 1.25, 0, half - 5.5); flag.rotation.z = -smoothstep(tm, 0, 0.45) * 1.45;
+}
+
+// 土ぼこりも時刻だけから決めるので、再生でも同じ形になる
+const OFFS = [0, 0.11, 0.42, 0.53];
+function puffs(tm, half) {
+  const A = dust.geometry.attributes, now = strides(tm), rate = CFG.run.speed / (2.2 + 0.32 * CFG.run.speed), n = Q.dust / 2;
+  for (let i = 0; i < Q.dust; i++) {
+    const foeSide = i >= n, k = i % n, leg = k % 4, s = now + (foeSide ? 0.37 : 0) - OFFS[leg], hit_ = Math.floor(s) - (k >> 2), age = (s - Math.floor(s) + (k >> 2)) / rate, t0 = tm - age;
+    if (t0 < 0.3 || age > 1.5) { A.fade.setX(i, 0); continue; }
+    const r = (q) => hash(hit_ * 4 + leg + (foeSide ? 500 : 0), q), x = distance(t0), dir = foeSide ? 1 : -1, z = (foeSide ? -half + x : half - x) + dir * (leg < 2 ? -0.75 : 0.45);
+    A.puff.setXYZW(i, (foeSide ? OX : PX) + (r(1) - 0.5) * (0.4 + age * 0.9), 0.08 + age * (0.35 + r(2) * 0.5), z - dir * age * 0.7, 0.35 + age * (1.1 + r(3)));
+    A.fade.setX(i, 0.75 * Math.exp(-age * 2.4) * Math.min(1, age * 14) * Math.min(1, speedAt(t0) / 7));
+  }
+  A.puff.needsUpdate = A.fade.needsUpdate = true; dust.visible = true;
 }
 
 function riderCam(tm) {
@@ -112,7 +140,7 @@ function sideCam(k) {
   cam.position.set(5.9 - k * 0.5, 2.15, z + 0.5); cam.lookAt(-0.3, 1.75 + up, z - 0.35);
 }
 function titleCam() {
-  me.root.visible = false; flag.visible = false; splinters.visible = flyer.visible = false;
+  me.root.visible = false; flag.visible = false; splinters.visible = flyer.visible = dust.visible = false; world.focus(OX, 0);
   foe.root.position.z = 0; foe.pose(0, 0, clock); aimLance(foe.lance, 84, 0); foe.rider.rotation.set(0, 0, Math.sin(clock * 1.1) * 0.012);
   lens(44, 27);
   const a = 0.62 + Math.sin(clock * 0.16) * 0.12, d = 6.2;
@@ -176,7 +204,7 @@ function frame(now) {
   if (touch && state === 'title' && raw < 0.03) return; // 待っている間は半分のコマ数
   last = now;
   const dt = Math.min(raw, 0.05); clock += dt;
-  if (state === 'title') { if (!$('help').hidden && !dirty) return; crowd(clock, 0); titleCam(); }
+  if (state === 'title') { if (!$('help').hidden && !dirty) return; world.update(clock, 0); titleCam(); }
   else if (state === 'run' || state === 'after') {
     tune(raw);
     if (state === 'run') {
@@ -191,13 +219,13 @@ function frame(now) {
       const a = strides(simT); simT += dt;
       if (Math.floor(strides(simT) * 2) > Math.floor(a * 2)) audio.play('hoof', 0.35);
     }
-    place(simT); riderCam(simT); crowd(clock, hit ? 1 : 0);
+    place(simT); riderCam(simT); world.update(clock, hit ? 1 : 0);
     if (state === 'after' && simT > run.meet + (hit ? 0.62 : 0.5)) startReplay();
   } else if (state === 'replay') {
     const from = run.meet - CFG.replay.before, to = run.meet + (hit ? CFG.replay.after : CFG.replay.missAfter), was = replayT;
     replayT += dt * CFG.replay.rate;
     if (hit && was < run.meet && replayT >= run.meet) audio.play('crack', 0.6, 0.7);
-    place(Math.min(replayT, to)); sideCam((replayT - from) / (to - from)); crowd(clock, hit ? 1 : 0);
+    place(Math.min(replayT, to)); sideCam((replayT - from) / (to - from)); world.update(clock, hit ? 1 : 0);
     if (replayT >= to + (hit ? 0.05 : 0.16)) endReplay();
   } else if (state === 'result') {
     if (!dirty) return; // 止まった1枚なので描き直さない
@@ -241,8 +269,8 @@ $('share').onclick = async () => {
 (async () => {
   const bar = (v) => { $('bar').style.width = `${v * 100}%`; };
   try {
-    await loadHorse('assets/horse.bin'); bar(0.3);
-    await audio.loadAudio((v) => bar(0.3 + v * 0.5));
+    let a = 0, b = 0; const both = () => bar(a * 0.45 + b * 0.4);
+    await Promise.all([loadHorse('assets/horse.bin', 'assets/knight.bin'), loadWorld((v) => { a = v; both(); }), audio.loadAudio((v) => { b = v; both(); })]);
     setup(); bar(0.9);
     // 当たった瞬間に引っかからないよう、全部の絵を先に一度描いておく
     run = new Run(CFG.run.meetMin); run.history = [2];
@@ -252,5 +280,14 @@ $('share').onclick = async () => {
   } catch (e) { console.error(e); $('load').textContent = t('error'); }
 })();
 
-// 自動テスト用
-if (new URLSearchParams(location.search).has('test')) window.__joust = { get state() { return state; }, get run() { return run; }, CFG, info: () => renderer.info.render, press };
+// 確認用（?test）：好きな瞬間を1枚だけ描く
+if (new URLSearchParams(location.search).has('test')) window.__joust = {
+  get state() { return state; }, get run() { return run; }, CFG, press, info: () => renderer.info.render,
+  still(kind, dt = 0, tip = 1.86, broke = true) {
+    state = 'still'; screen(null); clock = 3; me.root.visible = flag.visible = true;
+    const deg = Math.asin((tip - CFG.lance.gripY) / CFG.lance.length) * 180 / Math.PI;
+    run = new Run(7); run.history = [kind === 'far' ? 48 : deg]; hit = broke ? { x: OX + SZ, y: tip, z: -REACH / 2 + SX, deg } : null;
+    if (kind === 'title') { me.root.visible = flag.visible = false; titleCam(); } else { place(7 + dt); (kind === 'side' ? sideCam : riderCam)(kind === 'side' ? 1 : 7 + dt); }
+    renderer.render(scene, cam);
+  },
+};
