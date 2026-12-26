@@ -7,8 +7,14 @@ let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 const MODS = ['tentA', 'tentB', 'tentC', 'standL', 'standR', 'barrier', 'fence', 'bannerA', 'bannerB'];
-export const TEXTURES = ['sky', 'env', 'people', 'grass', 'dirt', ...MODS];
+export const TEXTURES = ['sky', 'env', 'sky_sea', 'env_sea', 'sky_rain', 'env_rain', 'people', 'grass', 'dirt', ...MODS];
 const T = {}; let bin;
+// 試合場ごとの光。tint は計算済みの絵に掛ける色
+const VENUES = {
+  meadow: { sky: 'sky', env: 'env', envI: 0.8, fog: ['#c3d5e2', 70, 900], hemi: ['#b9d2f2', '#6d6c3c', 2.0], sun: ['#ffeccd', 4.0, SUN], tint: [1, 1, 1], ground: [1, 1, 1], shade: 0.8, edge: -700, rain: 0, dust: 1 },
+  sea: { sky: 'sky_sea', env: 'env_sea', envI: 1.0, fog: ['#c79a8c', 60, 800], hemi: ['#d6c4d4', '#7a6450', 2.8], sun: ['#ffb27a', 2.9, new THREE.Vector3(-0.72, 0.42, 0.35).normalize()], tint: [0.9, 0.7, 0.6], ground: [1.0, 0.86, 0.78], shade: 0.45, edge: -98, rain: 0, dust: 1 },
+  rain: { sky: 'sky_rain', env: 'env_rain', envI: 1.0, fog: ['#56645f', 60, 900], hemi: ['#c4d2de', '#4f544a', 2.5], sun: ['#dfe8f0', 0.7, new THREE.Vector3(0.2, 0.95, 0.25).normalize()], tint: [0.48, 0.52, 0.56], ground: [0.52, 0.55, 0.6], shade: 0.35, edge: -700, rain: 1, dust: 0 },
+};
 export async function loadWorld(progress) {
   let done = 0; const step = () => progress(++done / (TEXTURES.length + 1));
   const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} ${r.status}`); return r; };
@@ -22,9 +28,9 @@ export async function loadWorld(progress) {
 export function buildWorld(scene, renderer, Q) {
   const aniso = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
   scene.fog = new THREE.Fog('#c3d5e2', 70, 900);
-  const env = T.env; env.mapping = THREE.EquirectangularReflectionMapping;
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(env).texture; scene.environmentIntensity = GAIN * 0.8; pm.dispose();
-  scene.add(new THREE.HemisphereLight('#b9d2f2', '#6d6c3c', 2.0));
+  const pm = new THREE.PMREMGenerator(renderer), envs = {}, tinted = [], shades = [];
+  for (const v of Object.values(VENUES)) { T[v.env].mapping = THREE.EquirectangularReflectionMapping; envs[v.env] = pm.fromEquirectangular(T[v.env]).texture; } pm.dispose();
+  const hemi = new THREE.HemisphereLight('#b9d2f2', '#6d6c3c', 2.0); scene.add(hemi); let skyMat, dir = SUN;
   const sun = new THREE.DirectionalLight('#ffeccd', 4.0);
   if (Q.shadow) {
     sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
@@ -37,8 +43,8 @@ export function buildWorld(scene, renderer, Q) {
     const W = 48, E = [-4, -2, 0, 2, 5, 10, 16, 24, 36, 50, 66, 80, 90], p = [], u = [], ix = [], R = 1500;
     E.forEach((e, r) => { for (let i = 0; i <= W; i++) { const a = (i / W - 0.5) * 2 * Math.PI, c = Math.cos(e * Math.PI / 180); p.push(R * c * Math.sin(a), R * Math.sin(e * Math.PI / 180), -R * c * Math.cos(a)); u.push(i / W, (e + 4) / 94); if (r && i) { const k = r * (W + 1) + i; ix.push(k, k - 1, k - W - 2, k, k - W - 2, k - W - 1); } } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
-    T.sky.wrapS = THREE.RepeatWrapping; T.sky.minFilter = THREE.LinearFilter; T.sky.generateMipmaps = false;
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: T.sky, color: new THREE.Color(GAIN, GAIN, GAIN), side: THREE.DoubleSide, fog: false, depthWrite: false }));
+    for (const v of Object.values(VENUES)) { const s = T[v.sky]; s.wrapS = THREE.RepeatWrapping; s.minFilter = THREE.LinearFilter; s.generateMipmaps = false; }
+    const m = new THREE.Mesh(g, skyMat = new THREE.MeshBasicMaterial({ map: T.sky, color: new THREE.Color(GAIN, GAIN, GAIN), side: THREE.DoubleSide, fog: false, depthWrite: false }));
     m.frustumCulled = false; m.renderOrder = -10; m.onBeforeRender = (r, s, c) => { m.position.set(c.position.x, 2.1, c.position.z); m.updateMatrixWorld(); m.modelViewMatrix.multiplyMatrices(c.matrixWorldInverse, m.matrixWorld); };
     scene.add(m);
   }
@@ -53,13 +59,13 @@ export function buildWorld(scene, renderer, Q) {
         vec3 g1 = texture2D(map, vMapUv).rgb, g2 = texture2D(map, vMapUv.yx * 0.137 + 0.3).rgb, g3 = texture2D(map, vMapUv * 0.031).rgb;
         float far = smoothstep(12.0, 60.0, vFogDepth);
         vec3 big = g2 / ${dirt ? 'vec3(.30,.22,.14)' : 'vec3(.075,.105,.032)'};
-        diffuseColor.rgb = g1 * mix(vec3(1.0), clamp(big, .5, 1.7), ${dirt ? '.35' : '.45'});
+        diffuseColor.rgb = diffuse * g1 * mix(vec3(1.0), clamp(big, .5, 1.7), ${dirt ? '.35' : '.45'});
         ${dirt ? `float ed = abs(abs(vG.x) - 1.3) + (g2.g * 2.2 + g3.g * 1.4 + g1.g * 1.2 - .95) * .75; diffuseColor.a = 1.0 - smoothstep(.95, 1.25, ed);`
           : `diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.25,1.2,1.05), diffuseColor.rgb * vec3(1.75,1.5,1.1), far);`}`);
     };
     const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); return o;
   };
-  ground(T.grass, 1400, 1400).renderOrder = -5; const lane = ground(T.dirt, 6.4, 170, true); lane.position.y = 0.012; lane.renderOrder = 1;
+  const field = ground(T.grass, 1400, 1400); field.renderOrder = -5; const lane = ground(T.dirt, 6.4, 170, true); lane.position.y = 0.012; lane.renderOrder = 1;
 
   // 焼き込み済みの物を並べる
   const J = new DataView(bin).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, J))), base = 4 + J;
@@ -83,6 +89,7 @@ export function buildWorld(scene, renderer, Q) {
     const st = new THREE.DataTexture(rgba, 128, 128); st.magFilter = st.minFilter = THREE.LinearFilter; st.needsUpdate = true;
     const su = sg.attributes.uv; for (let i = 0; i < 4; i++) su.setY(i, sg.attributes.position.getZ(i) > 0 ? 0 : 1);
     const sh = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ map: st, color: '#0b1206', transparent: true, depthWrite: false, opacity: 0.8 }), spots[n].length); sh.renderOrder = 2;
+    tinted.push(mesh.material); shades.push(sh.material);
     spots[n].forEach(([x, z], i) => { mesh.setMatrixAt(i, m4.makeTranslation(x, 0, z)); sh.setMatrixAt(i, m4.makeTranslation(x, 0.02, z)); });
     mesh.frustumCulled = sh.frustumCulled = false; scene.add(mesh, sh);
   }
@@ -98,7 +105,7 @@ export function buildWorld(scene, renderer, Q) {
   pg.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(seats.flatMap((s) => s.slice(0, 4))), 4)); pg.setAttribute('ex', new THREE.InstancedBufferAttribute(new Float32Array(seats.flatMap((s) => [s[4], s[5]])), 2));
   T.people.anisotropy = 2;
   const pm2 = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, time: { value: 0 }, cheer: { value: 0 } }]), fog: true, side: THREE.DoubleSide,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, tint: { value: new THREE.Vector3(1, 1, 1) }, time: { value: 0 }, cheer: { value: 0 } }]), fog: true, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 seat; attribute vec2 ex; uniform float time, cheer; varying vec2 vU; varying float vS;
       #include <fog_pars_vertex>
       void main() { vec2 d = normalize(cameraPosition.xz - seat.xz); vec3 r = vec3(d.y, 0., -d.x);
@@ -109,10 +116,10 @@ export function buildWorld(scene, renderer, Q) {
         vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 vU; varying float vS;
+    fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vU; varying float vS;
       #include <common>
       #include <fog_pars_fragment>
-      void main() { vec4 c = texture2D(map, vU); if (c.a < .5) discard; gl_FragColor = vec4(c.rgb * ${GAIN.toFixed(1)} * vS, 1.);
+      void main() { vec4 c = texture2D(map, vU); if (c.a < .5) discard; gl_FragColor = vec4(c.rgb * ${GAIN.toFixed(1)} * vS * tint, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -121,6 +128,16 @@ export function buildWorld(scene, renderer, Q) {
   pm2.uniforms.map.value = T.people;
   const crowd = new THREE.Mesh(pg, pm2); crowd.frustumCulled = false; scene.add(crowd);
 
+  // 雨：カメラのまわりだけに降らせる
+  const rg = new THREE.BufferGeometry(), rp = [], rk = [];
+  for (let i = 0; i < Q.rain; i++) { const x = rnd() * 14, y = rnd() * 9, z = rnd() * 18; rp.push(x, y, z, x, y, z); rk.push(0, 1); }
+  rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('k', new THREE.Float32BufferAttribute(rk, 1));
+  const rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: { value: 0 } },
+    vertexShader: 'attribute float k; uniform float time; varying float a; void main() { vec3 o = cameraPosition - vec3(7., 3.5, 14.); vec3 p = position + vec3(time * 1.2, -time * 11., 0.); p = o + mod(p - o, vec3(14., 9., 18.)); p += vec3(-.045, .42, 0.) * k; a = .34 * (1. - k * .8); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
+    fragmentShader: 'varying float a; void main() { gl_FragColor = vec4(.86, .91, .96, a); }' }));
+  rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 6; scene.add(rain);
+
+  let tufts = null;
   // 柵ぎわの草むら
   if (Q.tufts) {
     const p = [], c = [], n = [], ix = [];
@@ -128,12 +145,25 @@ export function buildWorld(scene, renderer, Q) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
     const t = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), Q.tufts), col = new THREE.Color();
     for (let i = 0; i < Q.tufts; i++) { const s = i % 2 ? 1 : -1, e = rnd(), x = e < 0.62 ? 2.75 + rnd() * rnd() * 3.4 : e < 0.8 ? rnd() * 0.16 : 6.1 + rnd() * 0.5; t.setMatrixAt(i, m4.compose(new THREE.Vector3(s * x, 0, (rnd() - 0.5) * (i % 3 ? 44 : 130)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.9))); t.setColorAt(i, col.setRGB(0.15 + rnd() * 0.12, 0.23 + rnd() * 0.08, 0.055)); }
-    t.frustumCulled = false; scene.add(t);
+    t.frustumCulled = false; scene.add(t); tufts = t;
   }
   return {
-    update(time, cheer) { pm2.uniforms.time.value = time; pm2.uniforms.cheer.value = cheer; },
+    update(time, cheer) { pm2.uniforms.time.value = time; pm2.uniforms.cheer.value = cheer; rain.material.uniforms.time.value = time; },
+    // 試合場を替える
+    venue(name) {
+      const v = VENUES[name]; if (this.now === name) return v;
+      if (this.now) T[VENUES[this.now].sky].dispose(); // 使わない空は画像メモリから外す
+      this.now = name; skyMat.map = T[v.sky]; scene.environment = envs[v.env]; scene.environmentIntensity = GAIN * v.envI;
+      scene.fog.color.set(v.fog[0]); scene.fog.near = v.fog[1]; scene.fog.far = v.fog[2];
+      hemi.color.set(v.hemi[0]); hemi.groundColor.set(v.hemi[1]); hemi.intensity = v.hemi[2]; sun.color.set(v.sun[0]); sun.intensity = v.sun[1]; dir = v.sun[2];
+      for (const m of tinted) m.color.setRGB(...v.tint).multiplyScalar(GAIN); for (const m of shades) m.opacity = v.shade; pm2.uniforms.tint.value.set(...v.tint);
+      for (const g of [field, lane]) g.material.color.setRGB(...v.ground); field.position.z = v.edge + 700; rain.visible = !!v.rain;
+      return v;
+    },
+    // 弱い端末では、影と草を省く
+    lighten() { sun.castShadow = false; if (tufts) tufts.visible = false; },
     // 太陽の影は、いま見せたい場所のまわりだけ計算する
-    focus(x, z) { sun.target.position.set(x, 0.8, z); sun.position.copy(SUN).multiplyScalar(18).add(sun.target.position); },
+    focus(x, z) { sun.target.position.set(x, 0.8, z); sun.position.copy(dir).multiplyScalar(18).add(sun.target.position); },
     sun,
   };
 }

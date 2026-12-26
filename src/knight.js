@@ -94,7 +94,7 @@ export function makeShield(livery, size) {
   const grp = new THREE.Group(); grp.add(rim, face); return grp;
 }
 
-export function makeLance(livery) {
+export function makeLance(livery, width = 1) {
   const L = CFG.lance.length, back = 0.55;
   const tex = canvasTexture(256, 1024, (c, w, h) => {
     c.fillStyle = livery.b; c.fillRect(0, 0, w, h); c.fillStyle = livery.a;
@@ -104,7 +104,7 @@ export function makeLance(livery) {
   }, [1, 1.6]);
   const wood = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62 });
   const cut = L * 0.56, r = (y) => (y < 0.9 ? 0.038 + 0.014 * Math.sin(Math.min(1, y / 0.9) * Math.PI * 0.6) : 0.0513 - 0.025 * ((y - 0.9) / (L - 0.9)));
-  const piece = (y0, y1) => { const g = new THREE.CylinderGeometry(1, 1, y1 - y0, 18, 14); g.translate(0, (y0 + y1) / 2, 0); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const k = r(q.getY(i)); q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); } const m = new THREE.Mesh(g, wood); m.castShadow = true; return m; };
+  const piece = (y0, y1) => { const g = new THREE.CylinderGeometry(1, 1, y1 - y0, 18, 14); g.translate(0, (y0 + y1) / 2, 0); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const k = r(q.getY(i)); q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); } const m = new THREE.Mesh(g, wood); m.castShadow = true; m.scale.set(width, 1, width); return m; };
   const root = new THREE.Group(), stub = piece(0.1, cut), tip = new THREE.Group();
   const bell = new THREE.SplineCurve([[0.036, -0.07], [0.047, -0.045], [0.066, 0], [0.092, 0.04], [0.116, 0.064], [0.123, 0.07], [0.12, 0.075]].map((q) => new THREE.Vector2(...q))).getPoints(26);
   const steelB = new Batch().limb([0, -back, 0], [0, -0.12, 0], 0.046, 0.036, '#3a1f10', 14).limb([0, -0.12, 0], [0, 0.12, 0], 0.031, 0.031, '#33190c', 14).limb([0, -0.14, 0], [0, -0.115, 0], 0.045, 0.045, '#c8963c', 14);
@@ -132,6 +132,9 @@ export function aimLance(lance, deg, yaw) {
   _d.set(Math.cos(a) * Math.cos(yaw), Math.sin(a), -Math.cos(a) * Math.sin(yaw));
   lance.quaternion.setFromUnitVectors(UP, _d);
 }
+
+// 向きをそのまま指定する
+export const aimDir = (lance, x, y, z) => lance.quaternion.setFromUnitVectors(UP, _d.set(x, y, z).normalize());
 
 export class Knight {
   constructor(livery, foe = CFG.foes[0]) {

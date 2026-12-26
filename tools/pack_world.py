@@ -1,5 +1,6 @@
 """build_world.py の結果を、ゲームが読む絵と world.bin にまとめる。
-使い方: python tools/pack_world.py <作業フォルダ>"""
+使い方: python tools/pack_world.py <作業フォルダ>
+雨の城には <作業フォルダ>r/land.npy を使う（CASTLE=near で build_world.py land を実行したもの）"""
 import sys, json, struct, os
 import numpy as np, numba as nb
 from PIL import Image
@@ -65,6 +66,37 @@ def pano():
     save(to8(im * SCALE), 'sky.webp', 84)
     # 金属への映り込み用（全方位）
     ew, eh = 512, 256; full = np.zeros((eh, w, 3)); up = np.asarray(Image.fromarray(to8(im * SCALE)).resize((w, round(eh * 94 / 180)), Image.BOX)); e = np.zeros((eh, w, 3), 'u1'); e[:up.shape[0]] = up; e[up.shape[0]:] = to8(np.array([.20, .20, .085]) * SCALE); e = np.asarray(Image.fromarray(e).resize((ew, eh), Image.BOX)); e = np.roll(e, -ew // 4, 1); save(e, 'env.webp', 88)
+def noise2(w, h, p, seed, sx=1, sy=1):   # 左右がつながるむら
+    r = np.random.default_rng(seed); fx, fy = np.fft.fftfreq(w, 1 / w) * sx, np.fft.fftfreq(h, 1 / h) * sy; k = np.hypot(fx[None], fy[:, None]); k[0, 0] = 1; q = k ** -p; q[0, 0] = 0
+    a = np.real(np.fft.ifft2(np.fft.fft2(r.normal(size=(h, w))) * q)); return a / a.std()
+def finish(im, name, ground):
+    w, h = im.shape[1], im.shape[0]; save(to8(im * SCALE), f'sky_{name}.webp', 84); ew, eh = 512, 256; e = np.zeros((eh, w, 3), 'u1'); up = np.asarray(Image.fromarray(to8(im * SCALE)).resize((w, round(eh * 94 / 180)), Image.BOX)); e[:len(up)] = up; e[len(up):] = to8(np.array(ground) * SCALE)
+    save(np.roll(np.asarray(Image.fromarray(e).resize((ew, eh), Image.BOX)), -ew // 4, 1), f'env_{name}.webp', 88)
+def layer(im, folder, tone, haze, reach, keep=None):   # 森や城を、空気の色に溶かして重ねる
+    w, h = im.shape[1], im.shape[0]; a = np.load(f'{folder}/land.npy'); d = np.load(f'{folder}/dist.npy'); al = a[..., 3:4]; rgb = a[..., :3] / np.maximum(al, 1e-3); ds = d[..., 0] * 1000 / np.maximum(d[..., 3], 1e-3); f = (1 - np.exp(-np.maximum(0, ds - 40) / reach))[..., None]
+    g = rgb.mean(-1, keepdims=True); rgb = (rgb * .45 + g * .55) * np.array(tone); rgb = rgb * (1 - f) + np.array(haze) * f
+    if keep is not None: al = al * keep(np.linspace(-180, 180, al.shape[1]))[None, :, None]
+    n = round(h * 28 / 94); q = np.concatenate([rgb * al, al], -1); P = np.stack([np.asarray(Image.fromarray(q[..., i].astype('f4')).resize((w, n), Image.LANCZOS)) for i in range(4)], -1); al = np.clip(P[..., 3:], 0, 1); im[h - n:] = im[h - n:] * (1 - al) + P[..., :3]
+def rain():   # 雨の城
+    w, h = 4096, 1024; el = np.radians(90 - 94 * (np.arange(h) + .5) / h)[:, None]; y = np.sin(el); az = ((np.arange(w) + .5) / w - .5)[None] * 2 * np.pi
+    N = noise2(2048, 2048, 1.55, 3); M = noise2(2048, 2048, 1.2, 8); r = 1 / np.maximum(y + .12, .06); u, v = np.sin(az) * np.cos(el) * r, np.cos(az) * np.cos(el) * r   # 低い雲を平らな天井として見上げる
+    S = lambda T, k: T[(v * k).astype(int) % 2048, (u * k).astype(int) % 2048]; c = S(N, 170) * .75 + S(M, 420) * .22; c = np.asarray(Image.fromarray(c.astype('f4')).resize((w, h))); k = np.clip(np.sin(el) * 4, 0, 1)
+    v_ = .47 + .15 * c * k + .10 * (1 - k); im = v_[..., None] * np.array([.86, .97, 1.08]); layer(im, sys.argv[1] + 'r', (.52, .56, .58), (.50, .565, .62), 620); finish(im, 'rain', [.07, .08, .05])
+def sea():   # 夕暮れの海辺。太陽は走路の奥、少し左
+    w, h = 4096, 1024; el = np.radians(90 - 94 * (np.arange(h) + .5) / h)[:, None]; az = ((np.arange(w) + .5) / w - .5)[None] * 2 * np.pi; y = np.sin(el); a0, e0 = np.radians(-13), np.radians(7.5)
+    cs = np.cos(el) * np.cos(e0) * np.cos(az - a0) + y * np.sin(e0); g = np.clip(cs, 0, 1)[..., None]; k = np.exp(-np.clip(y, 0, 1) * 4.2)[..., None]; near = (.5 + .5 * np.cos(az - a0))[..., None] ** 1.5
+    sky = np.array([.20, .30, .58]) * (1 - k) + (np.array([.86, .60, .56]) * (1 - near) + np.array([1.35, .74, .36]) * near) * k; sky = sky + np.array([1, .55, .22]) * (g ** 10 * .30 + g ** 90 * .5) + np.array([1, .86, .6]) * np.clip((g - .99975) / .00008, 0, 1) * 1.4
+    s = np.array([np.sin(a0) * np.cos(e0), np.sin(e0) + .1, -np.cos(a0) * np.cos(e0)]); s /= np.linalg.norm(s); c = clouds(noise3(96, 2.0, 21), noise3(64, 1.5, 5), w // 2, h // 2, -4, 90, *s); c = np.stack([np.asarray(Image.fromarray(c[..., i]).resize((w, h), Image.BICUBIC)) for i in range(3)], -1)
+    al = np.clip(c[..., 2:3], 0, 1); cl = c[..., 0:1] * np.array([2.6, 1.45, .8]) + c[..., 1:2] * np.array([.50, .38, .46]); im = sky * (1 - al) + cl
+    cir = np.clip(noise2(w, h, 1.7, 12, 1, .16) - .35, 0, 1.4)[..., None] * np.clip(y * 5, 0, 1)[..., None] * np.clip((.8 - y) * 3, 0, 1)[..., None]; im = im + cir * .16 * (np.array([1.5, .75, .5]) * near + np.array([.7, .5, .6]) * (1 - near))
+    # 海：水平線の下。空の色を映し、太陽の下に光の道
+    H = int(h * 90 / 94); n = h - H; t = np.arange(n)[:, None] / n; rip = noise2(w, n, .5, 4, .25, 3); refl = im[H - 1 - np.minimum(H - 1, (np.arange(n) * 3 + 3))]; path = np.exp(-((az - a0) / (.035 + .10 * t)) ** 2) * np.clip(.55 + .6 * rip, 0, 2)
+    im[H:] = refl * (.62 - .22 * t[..., None]) * (1 + .13 * rip[..., None]) * np.array([.72, .86, 1.0]) + path[..., None] * np.array([1.5, .95, .5])
+    side = lambda d: np.clip((np.abs(d) - 62) / 10, 0, 1); layer(im, sys.argv[1], (.62, .44, .38), (.86, .60, .54), 1300, side)
+    # 沖の岬
+    for c0, wd, hh, col in ((24, 13, 1.9, (.52, .40, .46)), (44, 16, 2.8, (.42, .32, .37))):
+        d = np.degrees(az[0]) - c0; pr = hh * np.clip(1 - (d / wd) ** 2, 0, 1) ** .7 * (1 + .10 * noise2(w, 2, 1.3, int(c0))[0]); m = (np.degrees(el) < pr[None]) & (np.degrees(el) > -.03); im[m] = np.array(col)
+    finish(im, 'sea', [.16, .13, .07])
 def people():
     a = ld('people'); al = a[..., 3]; rgb = a[..., :3] / np.maximum(al, 1e-3)[..., None]
     from PIL import ImageFilter   # 切り抜きのふちが黒くならないよう、色を外へ広げる
@@ -82,4 +114,4 @@ def mods():
         if n not in ('barrier', 'fence') and 'stand' not in n: y, x = np.mgrid[0:128, 0:128] / 63.5 - 1; d *= np.clip((1 - np.hypot(x, y)) * 5, 0, 1)
         info[n] = {'n': len(j['p']) // 3, 'm': len(j['i']), 'p': put(np.array(j['p'], '<i2')), 'u': put(np.array(j['u'], '<u2')), 'i': put(np.array(j['i'], '<u2' if len(j['p']) < 196608 else '<u4')), 'g': put((d * 255).astype('u1')), 'q': j['q']}; assert len(j['p']) < 196608
     j = json.dumps(info, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); open(A + 'world.bin', 'wb').write(struct.pack('<I', len(j)) + j + blob); print('world.bin', len(blob) // 1024)
-for f in sys.argv[2:] or ('pano', 'people', 'ground', 'mods'): globals()[f]()
+for f in sys.argv[2:] or ('pano', 'rain', 'sea', 'people', 'ground', 'mods'): globals()[f]()

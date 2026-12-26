@@ -27,6 +27,7 @@
   <div><b id="n-foe"></b><span id="p-foe"></span><em id="t-foe"></em></div>
 </div>
 <div id="call" aria-live="polite"><b id="c-n"></b><span id="c-foe"></span></div>
+<button id="dash" data-t="dash" hidden></button>
 <p id="hint" data-t="hint" hidden></p>
 
 <div id="load" class="screen"><p data-t="loading"></p><div class="track"><div id="bar"></div></div></div>
@@ -35,16 +36,27 @@
   <h1 data-t="title"></h1>
   <div class="foot">
     <button id="start" class="main" data-t="start"></button>
+    <button id="today" data-t="daily"></button>
     <button id="how" data-t="how"></button>
   </div>
 </main>
+
+<section id="pick" class="screen" hidden>
+  <div class="sheet">
+    <div><p id="k-step"></p><h2 id="k-name"></h2><p id="k-desc"></p></div>
+    <p id="k-done" data-t="dailyDone" hidden></p>
+    <div id="k-lances" role="radiogroup"></div>
+    <button id="go" class="main" data-t="start"></button>
+    <button id="k-back" data-t="back"></button>
+  </div>
+</section>
 
 <section id="help" class="screen" hidden>
   <div class="sheet">
     <h2 data-t="how"></h2>
     <ul>
-      <li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li><li data-t="h5"></li>
-      <li class="pc" data-t="pc"></li>
+      <li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li><li data-t="h6"></li><li data-t="h7"></li><li data-t="h5"></li>
+      <li class="pc" data-t="pc"></li><li class="pc" id="pc2"></li>
     </ul>
     <dl>
       <div><dt data-t="shield"></dt><dd>3</dd></div>
@@ -70,7 +82,7 @@
       </svg>
       <div><h2 id="r-name"></h2><p id="r-pts"></p></div>
     </div>
-    <p id="r-why"></p>
+    <div><p id="r-why"></p><p id="r-guard"></p></div>
     <p id="r-match" hidden></p>
     <button id="again" class="main"></button>
     <div class="two"><button id="share" data-t="share"></button><button id="home" data-t="home"></button></div>

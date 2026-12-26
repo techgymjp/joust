@@ -103,6 +103,7 @@ def tree(seed, conifer=False):
     a, b = m.obj(f't{seed}'), lf.obj(f'l{seed}', trans=.35); me = (a.data, b.data)
     for o in (a, b): sc.collection.objects.unlink(o)   # 形だけ使う（原点に残すとカメラを隠す）
     return me
+NEAR = os.environ.get('CASTLE') == 'near'   # 雨の城：城を間近に置いた版（別の作業フォルダへ書き出す）
 def land():
     clear(); lights(); g = M(); R = [0, 30, 60, 100, 150, 220, 320, 480, 700, 1000, 1500, 2300, 3400]; n = 160
     def height(x, z):
@@ -115,6 +116,7 @@ def land():
     g.add(vs, [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(R) - 1) for k in range(n)], cs); g.obj('g', noise=.35, scale=.02)
     T = [tree(s) for s in range(6)]; random.seed(5)
     def put(x, z, s):
+        if NEAR and z < 0 and -.35 < x / -z < .6 and -z < 420: return
         if z < 0 and -.02 < x / -z < .25 and -z < 640: s = s * .55 if -z > 250 else 0   # 城が見えるように空ける
         if not s: return
         t = random.choice(T); rot = random.random() * 6.28
@@ -127,7 +129,7 @@ def land():
         a = random.random() * 2 * pi; r = random.uniform(300, 1600)
         if math.sin(a * 9 + r * .006) + math.sin(r * .017) > .35: put(r * math.sin(a), r * math.cos(a), random.uniform(1, 1.6))
     # 城
-    c = M(); x0, z0 = 46, -430; y0 = height(x0, z0) + 9; hill = M(); hill.lathe((x0, y0, z0 - 8), [(-34, 210), (-20, 150), (-8, 105), (-1, 80), (2, 62), (3, .1)], 48, (.13, .18, .05), lambda y, a: 1 + .08 * math.sin(a * 3 + 1) + .05 * math.sin(a * 7)); hill.obj('hill', noise=.35, scale=.02); st = (.42, .37, .30)
+    c = M(); x0, z0 = (26, -215) if NEAR else (46, -430); y0 = height(x0, z0) + 9; hill = M(); hill.lathe((x0, y0, z0 - 8), [(-34, 210), (-20, 150), (-8, 105), (-1, 80), (2, 62), (3, .1)], 48, (.13, .18, .05), lambda y, a: 1 + .08 * math.sin(a * 3 + 1) + .05 * math.sin(a * 7)); hill.obj('hill', noise=.35, scale=.02); st = (.42, .37, .30)
     def tower(x, z, r, h, roof):
         c.lathe((x0 + x, y0, z0 + z), [(0, r * 1.1), (h, r), (h + .1, r * 1.18), (h + 4, r * 1.18)], 20, st)
         for k in range(10): a = k * 2 * pi / 10; c.box((x0 + x + math.sin(a) * r * 1.1, y0 + h + 4.8, z0 + z + math.cos(a) * r * 1.1), (2.2, 2, 2.2), st, rot=a)

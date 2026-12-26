@@ -20,6 +20,7 @@ const RECIPES = {
   whoosh: [0.6, () => { const a = lp(0.2), b = lp(0.03); return (t) => { const n = a(N()); return (n - b(n)) * Math.sin(Math.min(1, t / 0.55) * Math.PI) ** 2 * 1.4; }; }],
   cheer: [2.6, () => { const a = lp(0.3), b = lp(0.06); return (t) => { const n = a(N()); return (n - b(n)) * Math.min(1, t / 0.25) * Math.min(1, (2.6 - t) / 1.6) * (0.75 + 0.25 * Math.sin(t * 37) * Math.sin(t * 23)) * 1.3; }; }],
   horn: [1.1, () => { let ph = 0; const f = lp(0.35); return (t) => { const hz = t < 0.2 ? 293.7 : t < 0.4 ? 293.7 : 440, k = t < 0.2 ? t : t < 0.4 ? t - 0.2 : t - 0.4; ph += hz / RATE; return f(((ph % 1) * 2 - 1) * Math.min(1, k / 0.02) * (t < 0.4 ? Math.max(0, 1 - k / 0.2) ** 0.4 : Math.max(0, 1 - k / 0.7))) * 0.5; }; }],
+  rain: [3, () => { const a = lp(0.5), b = lp(0.08); let d = 0; return (t) => { const n = N(), h = a(n) - b(n); d = Math.random() < 0.004 ? 1 : d * 0.985; return (h * 0.5 + h * d * 1.1) * Math.min(1, t * 6, (3 - t) * 6); }; }],
   wind: [3, () => { const a = lp(0.04); return (t) => a(N()) * 1.6 * Math.min(1, t * 5, (3 - t) * 5) ; }],
 };
 
@@ -60,6 +61,13 @@ export function setWind(v) {
   if (!wind) { const s = ctx.createBufferSource(); s.buffer = buf.wind; s.loop = true; const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(out); s.start(); wind = g; }
   wind.gain.setTargetAtTime(v, ctx.currentTime, 0.12);
 }
+// 雨の音。雨の城でだけ鳴らす
+export function setRain(v) {
+  if (!ctx || ctx.state !== 'running' || (!wet && !v)) return;
+  if (!wet) { const s = ctx.createBufferSource(); s.buffer = buf.rain; s.loop = true; wet = ctx.createGain(); wet.gain.value = 0; s.connect(wet); wet.connect(out); s.start(); }
+  wet.gain.setTargetAtTime(v, ctx.currentTime, 0.3);
+}
+let wet;
 export const soundOn = () => on;
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.9 : 0; try { localStorage.setItem('joust.sound', v ? '1' : '0'); } catch { /* 使えない端末 */ } }
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); });
