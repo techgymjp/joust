@@ -46,7 +46,7 @@ export function buildWorld(scene, renderer, Q) {
   for (const n of ['grass', 'dirt']) { T[n].wrapS = T[n].wrapT = THREE.RepeatWrapping; T[n].anisotropy = aniso; }
   const ground = (tex, w, l, dirt) => {
     const g = new THREE.PlaneGeometry(w, l); g.rotateX(-Math.PI / 2);
-    const m = new THREE.MeshLambertMaterial({ map: tex, transparent: !!dirt, depthWrite: !dirt });
+    const m = new THREE.MeshLambertMaterial({ map: tex, transparent: !!dirt, depthWrite: false }); // 重ねて塗るだけ。奥行きを競わせると走路が消えることがある
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvG = position.xz; vMapUv = position.xz / 3.0;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <map_fragment>', `
@@ -59,7 +59,7 @@ export function buildWorld(scene, renderer, Q) {
     };
     const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); return o;
   };
-  ground(T.grass, 1400, 1400); const lane = ground(T.dirt, 6.4, 170, true); lane.position.y = 0.012; lane.renderOrder = 1;
+  ground(T.grass, 1400, 1400).renderOrder = -5; const lane = ground(T.dirt, 6.4, 170, true); lane.position.y = 0.012; lane.renderOrder = 1;
 
   // 焼き込み済みの物を並べる
   const J = new DataView(bin).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, J))), base = 4 + J;

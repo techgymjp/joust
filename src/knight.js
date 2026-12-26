@@ -74,8 +74,8 @@ function wear(c, S, H, n, dark, light) {
   for (let i = 0; i < n / 5; i++) { const x = r() * S, y = r() * H, R = 6 + r() * 50, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, dark); g.addColorStop(1, 'rgba(60,40,20,0)'); c.fillStyle = g; c.globalAlpha = 0.05 + r() * 0.1; c.fillRect(x - R, y - R, R * 2, R * 2); }
   c.globalAlpha = 1;
 }
-export function makeShield(livery) {
-  const H = CFG.target.shieldHalf + 0.03, W = H * 0.84, curve = (x) => -x * x * 1.15;
+export function makeShield(livery, size) {
+  const H = size + 0.03, W = H * 0.84, curve = (x) => -x * x * 1.15;
   const map = canvasTexture(512, 512, (c, S) => {
     c.fillStyle = livery.a; c.fillRect(0, 0, S, S);
     c.fillStyle = livery.b; for (let i = 0; i < 4; i += 2) c.fillRect(i * 128, 0, 128, S);
@@ -134,7 +134,8 @@ export function aimLance(lance, deg, yaw) {
 }
 
 export class Knight {
-  constructor(livery) {
+  constructor(livery, foe = CFG.foes[0]) {
+    this.foe = foe;
     this.root = new THREE.Group();
     this.livery = livery;
     this.bones = {}; const rest = {};
@@ -215,13 +216,13 @@ export class Knight {
   buildRider(V) {
     this.rider = new THREE.Group(); this.arm = new THREE.Group(); this.rider.position.y = this.arm.position.y = 1.6; // 腰で曲がる
     this.root.add(this.rider, this.arm);
-    const add = (g, n, m, sh) => { const o = new THREE.Mesh(partData[n], m); o.position.y = -1.6; o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; };
+    const add = (g, n, m, sh) => { const o = new THREE.Mesh(partData[n], m); o.position.y = -1.6; if (g === this.rider) o.scale.set(1 + (this.foe.bulk - 1) * 0.6, 1, this.foe.bulk); o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; };
     add(this.rider, 'rider', steelMat(), true); add(this.arm, 'armR', steelMat(), true);
     const t = canvasTexture(64, 64, (c) => { c.fillStyle = V.a; c.fillRect(0, 0, 64, 64); c.fillStyle = V.b; c.fillRect(32, 0, 32, 64); c.fillStyle = V.gold; c.fillRect(0, 0, 64, 7); }, [1, 1]);
     add(this.rider, 'cloth', new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
-    add(this.rider, 'plume', new THREE.MeshLambertMaterial({ color: new THREE.Color(V.a).multiplyScalar(2.2), vertexColors: true, side: THREE.DoubleSide }), true);
-    this.shield = makeShield(V);
-    this.shield.position.set(0.37, CFG.target.shieldY - 1.6, -0.32);
+    add(this.rider, 'plume', new THREE.MeshLambertMaterial({ color: new THREE.Color(V.plume || V.a).multiplyScalar(2.2), vertexColors: true, side: THREE.DoubleSide }), true);
+    this.shield = makeShield(V, this.foe.shieldHalf);
+    this.shield.position.set(0.37 + (this.foe.bulk - 1) * 0.2, this.foe.shieldY - 1.6, -0.32);
     this.shield.rotation.y = Math.PI / 2 + 0.38; // 前を向き、やや左へ
     this.shield.traverse((o) => { o.castShadow = true; });
     this.rider.add(this.shield);

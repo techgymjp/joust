@@ -113,9 +113,35 @@ export const LANGS = [['ja', '日本語'], ['en', 'English'], ['es', 'Español']
   ['ru', 'Русский'], ['vi', 'Tiếng Việt'], ['tr', 'Türkçe'], ['th', 'ไทย'], ['ar', 'العربية'],
   ['hi', 'हिन्दी'], ['bn', 'বাংলা'], ['ur', 'اردو'], ['sw', 'Kiswahili'], ['ta', 'தமிழ்']];
 
+// 3本勝負で増えた文言
+const MORE_KEYS = ['h5', 'you', 'squire', 'baron', 'red', 'bout', 'next', 'win', 'lose', 'tie', 'nextFoe', 'rematch', 'champ', 'restart', 'won', 'lost'];
+const MORE = {
+  ja: ["3本勝負。合計点が高いほうの勝ちです。同点なら、もう一本。", "あなた", "見習い騎士", "太っちょ男爵", "赤い羽根の騎士", "{n}本目", "次の一本", "勝ち！", "負け", "同点。もう一本！", "次の相手へ", "もう一度挑む", "3人に勝った！", "最初から挑む", "で勝ち", "で負け"],
+  en: ["Three passes. The higher total wins. If it’s level, ride once more.", "You", "The Squire", "The Stout Baron", "The Red Plume", "Pass {n}", "Next pass", "You win!", "You lose", "Level. One more pass!", "Next opponent", "Try again", "All three beaten!", "Start over", "win", "loss"],
+  es: ["Tres pasadas. Gana quien sume más. Si hay empate, una más.", "Tú", "El escudero", "El barón rechoncho", "El caballero de la pluma roja", "Pasada {n}", "Siguiente pasada", "¡Has ganado!", "Has perdido", "Empate. ¡Una más!", "Siguiente rival", "Intentar de nuevo", "¡Has vencido a los tres!", "Empezar de nuevo", "victoria", "derrota"],
+  pt: ["Três passagens. Vence quem somar mais. Se empatar, mais uma.", "Você", "O escudeiro", "O barão rechonchudo", "O cavaleiro da pluma vermelha", "Passagem {n}", "Próxima passagem", "Você venceu!", "Você perdeu", "Empate. Mais uma!", "Próximo rival", "Tentar de novo", "Você venceu os três!", "Recomeçar", "vitória", "derrota"],
+  de: ["Drei Durchgänge. Die höhere Summe gewinnt. Bei Gleichstand folgt noch einer.", "Du", "Der Knappe", "Der beleibte Baron", "Der Ritter mit der roten Feder", "{n}. Durchgang", "Nächster Durchgang", "Gewonnen!", "Verloren", "Gleichstand. Noch einer!", "Nächster Gegner", "Noch mal versuchen", "Alle drei besiegt!", "Von vorn beginnen", "gewonnen", "verloren"],
+  fr: ["Trois passes. Le meilleur total gagne. En cas d’égalité, une passe de plus.", "Vous", "L’écuyer", "Le gros baron", "Le chevalier à la plume rouge", "Passe {n}", "Passe suivante", "Gagné !", "Perdu", "Égalité. Encore une passe !", "Adversaire suivant", "Réessayer", "Les trois sont battus !", "Recommencer", "gagné", "perdu"],
+  it: ["Tre passaggi. Vince il totale più alto. In parità, se ne corre un altro.", "Tu", "Lo scudiero", "Il barone grassoccio", "Il cavaliere dalla piuma rossa", "Passaggio {n}", "Prossimo passaggio", "Hai vinto!", "Hai perso", "Parità. Ancora uno!", "Prossimo rivale", "Riprova", "Li hai battuti tutti e tre!", "Ricomincia", "vittoria", "sconfitta"],
+  ko: ["세 판 승부입니다. 합계 점수가 높은 쪽이 이깁니다. 동점이면 한 판 더 합니다.", "나", "견습 기사", "뚱뚱한 남작", "붉은 깃털의 기사", "{n}번째 판", "다음 판", "승리!", "패배", "동점. 한 판 더!", "다음 상대", "다시 도전", "세 명을 모두 이겼다!", "처음부터 도전", "승리", "패배"],
+  'zh-TW': ["三回合決勝負，總分高者獲勝。平手就再比一回合。", "你", "見習騎士", "胖男爵", "紅羽騎士", "第 {n} 回合", "下一回合", "獲勝！", "落敗", "平手，再來一回合！", "下一位對手", "再次挑戰", "三人全數擊敗！", "從頭挑戰", "獲勝", "落敗"],
+  id: ["Tiga putaran. Total tertinggi menang. Jika seri, satu putaran lagi.", "Kamu", "Ksatria Magang", "Baron Gendut", "Ksatria Bulu Merah", "Putaran {n}", "Putaran berikutnya", "Kamu menang!", "Kamu kalah", "Seri. Satu putaran lagi!", "Lawan berikutnya", "Coba lagi", "Ketiganya kalah!", "Mulai dari awal", "menang", "kalah"],
+  ru: ["Три заезда. Побеждает тот, у кого больше очков. При ничьей — ещё один заезд.", "Вы", "Оруженосец", "Толстый барон", "Рыцарь с красным пером", "Заезд {n}", "Следующий заезд", "Победа!", "Поражение", "Ничья. Ещё один заезд!", "Следующий соперник", "Попробовать снова", "Все трое побеждены!", "Начать сначала", "победа", "поражение"],
+  vi: ["Đấu ba lượt. Ai có tổng điểm cao hơn thì thắng. Nếu hòa, đấu thêm một lượt.", "Bạn", "Hiệp sĩ tập sự", "Nam tước béo", "Hiệp sĩ lông vũ đỏ", "Lượt {n}", "Lượt tiếp theo", "Bạn thắng!", "Bạn thua", "Hòa. Thêm một lượt!", "Đối thủ tiếp theo", "Thử lại", "Đã thắng cả ba!", "Đấu lại từ đầu", "thắng", "thua"],
+  tr: ["Üç geçiş yapılır. Toplamı yüksek olan kazanır. Eşitlikte bir geçiş daha.", "Sen", "Çırak şövalye", "Şişman baron", "Kızıl tüylü şövalye", "{n}. geçiş", "Sonraki geçiş", "Kazandın!", "Kaybettin", "Berabere. Bir geçiş daha!", "Sonraki rakip", "Yeniden dene", "Üçünü de yendin!", "Baştan başla", "galibiyet", "yenilgi"],
+  th: ["แข่งสามรอบ ใครคะแนนรวมสูงกว่าชนะ ถ้าเสมอ แข่งเพิ่มอีกรอบ", "คุณ", "อัศวินฝึกหัด", "บารอนร่างท้วม", "อัศวินขนนกแดง", "รอบที่ {n}", "รอบต่อไป", "คุณชนะ!", "คุณแพ้", "เสมอ อีกหนึ่งรอบ!", "คู่ต่อสู้คนต่อไป", "ลองอีกครั้ง", "ชนะครบทั้งสามคน!", "เริ่มใหม่ตั้งแต่ต้น", "ชนะ", "แพ้"],
+  ar: ["ثلاث جولات، والفائز صاحب المجموع الأعلى. عند التعادل تُقام جولة أخرى.", "أنت", "الفارس المتدرّب", "البارون البدين", "فارس الريشة الحمراء", "الجولة {n}", "الجولة التالية", "فزت!", "خسرت", "تعادل. جولة أخرى!", "الخصم التالي", "حاول مجددًا", "هزمت الثلاثة!", "ابدأ من جديد", "فوز", "خسارة"],
+  hi: ["तीन दौर का मुकाबला। जिसके कुल अंक ज़्यादा, वही विजेता। बराबरी पर एक दौर और।", "आप", "नौसिखिया योद्धा", "मोटा बैरन", "लाल पंख वाला योद्धा", "दौर {n}", "अगला दौर", "आप जीत गए!", "आप हार गए", "बराबरी। एक दौर और!", "अगला प्रतिद्वंद्वी", "फिर कोशिश करें", "तीनों को हरा दिया!", "शुरू से खेलें", "जीत", "हार"],
+  bn: ["তিন দফার লড়াই। মোট পয়েন্ট যার বেশি, সে জেতে। সমান হলে আরও এক দফা।", "আপনি", "শিক্ষানবিশ নাইট", "মোটা ব্যারন", "লাল পালকের নাইট", "দফা {n}", "পরের দফা", "আপনি জিতেছেন!", "আপনি হেরেছেন", "সমান। আরও এক দফা!", "পরের প্রতিপক্ষ", "আবার চেষ্টা করুন", "তিনজনকেই হারিয়েছেন!", "শুরু থেকে খেলুন", "জয়", "হার"],
+  ur: ["تین دور کا مقابلہ۔ جس کے کل پوائنٹس زیادہ ہوں، وہ جیتے گا۔ برابری پر ایک دور اور۔", "آپ", "نوآموز شہسوار", "موٹا بیرن", "سرخ پر والا شہسوار", "دور {n}", "اگلا دور", "آپ جیت گئے!", "آپ ہار گئے", "برابر۔ ایک دور اور!", "اگلا حریف", "دوبارہ کوشش کریں", "تینوں کو ہرا دیا!", "شروع سے کھیلیں", "جیت", "ہار"],
+  sw: ["Mizunguko mitatu. Mwenye jumla kubwa hushinda. Mkilingana, mzunguko mmoja zaidi.", "Wewe", "Shujaa mwanafunzi", "Baroni mnene", "Shujaa wa unyoya mwekundu", "Mzunguko wa {n}", "Mzunguko ujao", "Umeshinda!", "Umeshindwa", "Sare. Mzunguko mmoja zaidi!", "Mpinzani ajaye", "Jaribu tena", "Umewashinda wote watatu!", "Anza upya", "ushindi", "kushindwa"],
+  ta: ["மூன்று சுற்றுகள். மொத்தப் புள்ளி அதிகம் பெற்றவர் வெற்றி. சமமானால் இன்னொரு சுற்று.", "நீங்கள்", "பயிற்சி வீரர்", "பருத்த பாரன்", "சிவப்பு இறகு வீரர்", "சுற்று {n}", "அடுத்த சுற்று", "வெற்றி!", "தோல்வி", "சமநிலை. இன்னொரு சுற்று!", "அடுத்த எதிராளி", "மீண்டும் முயல்க", "மூவரையும் வென்றீர்கள்!", "முதலிலிருந்து தொடங்கு", "வெற்றி", "தோல்வி"],
+};
+
 export const DICT = Object.fromEntries(Object.entries(T).map(([l, a]) => {
   if (a.length !== KEYS.length) throw new Error(`lang ${l}: ${a.length}/${KEYS.length}`);
-  return [l, Object.fromEntries(KEYS.map((k, i) => [k, a[i]]))];
+  if (MORE[l]?.length !== MORE_KEYS.length) throw new Error(`lang ${l}: MORE`);
+  return [l, Object.fromEntries([...KEYS.map((k, i) => [k, a[i]]), ...MORE_KEYS.map((k, i) => [k, MORE[l][i]])])];
 }));
 
 export function matchLang(code) {

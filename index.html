@@ -22,6 +22,11 @@
 <body>
 <canvas id="game"></canvas>
 <div id="flash"></div>
+<div id="hud" hidden>
+  <div><b data-t="you"></b><span id="p-me"></span><em id="t-me"></em></div>
+  <div><b id="n-foe"></b><span id="p-foe"></span><em id="t-foe"></em></div>
+</div>
+<div id="call" aria-live="polite"><b id="c-n"></b><span id="c-foe"></span></div>
 <p id="hint" data-t="hint" hidden></p>
 
 <div id="load" class="screen"><p data-t="loading"></p><div class="track"><div id="bar"></div></div></div>
@@ -38,7 +43,7 @@
   <div class="sheet">
     <h2 data-t="how"></h2>
     <ul>
-      <li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li>
+      <li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li><li data-t="h5"></li>
       <li class="pc" data-t="pc"></li>
     </ul>
     <dl>
@@ -66,7 +71,8 @@
       <div><h2 id="r-name"></h2><p id="r-pts"></p></div>
     </div>
     <p id="r-why"></p>
-    <button id="again" class="main" data-t="again"></button>
+    <p id="r-match" hidden></p>
+    <button id="again" class="main"></button>
     <div class="two"><button id="share" data-t="share"></button><button id="home" data-t="home"></button></div>
     <p id="toast" role="status" hidden></p>
   </div>

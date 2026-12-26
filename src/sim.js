@@ -18,20 +18,21 @@ export const bounce = (phase) => {
   return (Math.sin(w) + 0.22 * Math.sin(2 * w)) / 1.08;
 };
 
-export function judge(d) {
+export function judge(d, half) {
   const T = CFG.target, a = Math.abs(d);
   if (a <= T.centerHalf) return 'perfect';
-  if (a <= T.shieldHalf) return 'shield';
+  if (a <= half) return 'shield';
   if (d > 0) {
-    if (d <= T.shieldHalf + T.chestAbove) return 'chest';
-    if (d <= T.shieldHalf + T.chestAbove + T.armAbove) return 'arm';
+    if (d <= half + T.chestAbove) return 'chest';
+    if (d <= half + T.chestAbove + T.armAbove) return 'arm';
     return 'miss';
   }
-  return -d <= T.shieldHalf + T.armBelow ? 'arm' : 'fence';
+  return -d <= half + T.armBelow ? 'arm' : 'fence';
 }
 
 export class Run {
-  constructor(meet = CFG.run.meetMin + Math.random() * (CFG.run.meetMax - CFG.run.meetMin)) {
+  constructor(foe = CFG.foes[0], meet = foe.meet[0] + Math.random() * (foe.meet[1] - foe.meet[0])) {
+    this.foe = foe;
     this.meet = meet;
     this.t = 0;
     this.deg = CFG.lance.startDeg;
@@ -79,13 +80,13 @@ export class Run {
     if (this.t >= this.meet) this.finish();
   }
   finish() {
-    const Y = CFG.target.shieldY, d = this.tipY() - Y, steady = this.steadyY() - Y;
-    const zone = judge(d);
+    const { shieldY: Y, shieldHalf: half } = this.foe, d = this.tipY() - Y, steady = this.steadyY() - Y;
+    const zone = this.tipY() <= CFG.lance.minTipY + 0.002 ? 'fence' : judge(d, half);
     const lowering = this.pressed || this.vel > 5;
     let why;
     if (zone === 'perfect' || zone === 'shield') why = zone;
     else if (!this.everPressed) why = 'none';
-    else if (Math.abs(steady) <= CFG.target.shieldHalf) why = d > 0 ? 'swayHigh' : 'swayLow';
+    else if (Math.abs(steady) <= half) why = d > 0 ? 'swayHigh' : 'swayLow';
     else if (d > 0) why = lowering ? 'late' : 'high';
     else why = lowering ? 'early' : 'low';
     this.result = { zone, why, d, points: CFG.points[zone], hit: CFG.points[zone] > 0, tipY: this.tipY() };
