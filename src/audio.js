@@ -1,5 +1,6 @@
 // 音はすべてその場で合成する。始まる前に全部の波形を作り終える
-let ctx, out, buf = {}, wind, on = true;
+import { renderMusic } from './music.js';
+let ctx, out, buf = {}, wind, bgm, bgmLevel = 0, on = true;
 const RATE = 24000;
 try { on = localStorage.getItem('joust.sound') !== '0'; } catch { /* 使えない端末 */ }
 
@@ -32,11 +33,20 @@ export async function loadAudio(progress) {
   for (let i = 0; i < names.length; i++) {
     const [len, make] = RECIPES[names[i]], b = ctx.createBuffer(1, Math.ceil(len * RATE), RATE), d = b.getChannelData(0), f = make();
     for (let k = 0; k < d.length; k++) d[k] = f(k / RATE);
-    buf[names[i]] = b; progress((i + 1) / names.length);
+    buf[names[i]] = b; progress((i + 1) / names.length * 0.5);
     await new Promise((r) => setTimeout(r)); // 画面を固めない
   }
+  const m = await renderMusic(RATE, (v) => progress(0.5 + v * 0.5));
+  buf.music = ctx.createBuffer(1, m.length, RATE); buf.music.getChannelData(0).set(m);
 }
-export function unlock() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }
+export function unlock() { if (ctx && ctx.state !== 'running') ctx.resume().then(() => setMusic(bgmLevel)).catch(() => {}); }
+// BGM。音量だけを場面で変え、曲は止めずに流し続ける
+export function setMusic(v, slow = 0.4) {
+  bgmLevel = v;
+  if (!ctx || ctx.state !== 'running') return;
+  if (!bgm) { const s = ctx.createBufferSource(); s.buffer = buf.music; s.loop = true; bgm = ctx.createGain(); bgm.gain.value = 0; s.connect(bgm); bgm.connect(out); s.start(); }
+  bgm.gain.setTargetAtTime(v, ctx.currentTime, slow);
+}
 export function play(name, gain = 1, rate = 1, pan = 0) {
   if (!ctx || !on || ctx.state !== 'running') return;
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[name]; s.playbackRate.value = rate; g.gain.value = gain;

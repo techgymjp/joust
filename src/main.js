@@ -124,13 +124,13 @@ function screen(name) {
   for (const id of ['title', 'help', 'result']) $(id).hidden = id !== name;
   $('hint').hidden = true;
 }
-function toTitle() { state = 'title'; run = null; hit = null; audio.setWind(0.12); screen('title'); dirty = true; }
+function toTitle() { state = 'title'; run = null; hit = null; audio.setWind(0.12); audio.setMusic(0.5); screen('title'); dirty = true; }
 function begin() {
   audio.unlock();
   run = new Run(); hit = null; simT = 0; acc = 0; fenced = false; lastBreath = 0; plays++;
   me.root.visible = flag.visible = true;
   screen(null); $('hint').hidden = plays > 3;
-  state = 'run'; audio.play('horn', 0.5);
+  state = 'run'; audio.setMusic(0.2, 0.3); audio.play('horn', 0.5);
 }
 function impact() {
   const r = run.result;
@@ -154,14 +154,14 @@ function endReplay() {
   $('r-name').textContent = t(r.zone); $('r-pts').textContent = t('pts', { n: r.points }); $('r-why').textContent = t('w_' + r.why);
   $('result').dataset.zone = r.hit ? r.zone : 'miss';
   $('dot').setAttribute('cy', 60 - clamp(r.d, -0.75, 0.62) * 80);
-  $('toast').hidden = true; screen('result'); dirty = true;
+  audio.setMusic(r.hit ? 0.5 : 0.3); $('toast').hidden = true; screen('result'); dirty = true;
   $('again').focus({ preventScroll: true });
 }
 
 const press = (v) => {
   if (state === 'run') { run.pressed = v; if (v) $('hint').hidden = true; } else if (v && state === 'replay' && replayT > run.meet - CFG.replay.before + 0.03) endReplay();
 };
-addEventListener('pointerdown', (e) => { if (e.target.closest('.screen')) return; audio.unlock(); if (e.button === 0) press(true); });
+addEventListener('pointerdown', (e) => { audio.unlock(); if (e.target.closest('.screen')) return; if (e.button === 0) press(true); });
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => press(false));
 document.addEventListener('visibilitychange', () => press(false));
 addEventListener('keydown', (e) => { if (e.code !== 'Space' || !(state === 'run' || state === 'after' || state === 'replay')) return; e.preventDefault(); if (!e.repeat) press(true); });
@@ -208,6 +208,7 @@ function frame(now) {
 }
 function sounds() {
   const left = run.meet - simT;
+  if (left < 1.1) audio.setMusic(0, 0.12); // すれ違う直前は、ひづめだけを残す
   audio.setWind(left < 0.9 ? 0 : 0.18 + 0.3 * speedAt(simT) / CFG.run.speed);
   if (left > 1 && simT - lastBreath > 1.15) { lastBreath = simT; audio.play('breath', 0.35 + run.tired * 0.4, 0.95 + run.tired * 0.25); }
   if (left > 1 && run.hooves && Math.random() < 0.35) audio.play('armor', 0.16, 0.9 + Math.random() * 0.3, 0.3);

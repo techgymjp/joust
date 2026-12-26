@@ -203,7 +203,7 @@ export class Knight {
     for (let i = 0; i < 7; i++) b.ball(0.055, i % 2 ? V.b : V.a, [-0.02 - i * 0.045, 1.04 + Math.sin(i * 0.55) * 0.07 - i * 0.012, 0], [1.1, 1.25, 0.6], [0, 0, 0.5], 8);
     // 肩当て・腕
     for (const s of [-1, 1]) a.ball(0.115, W, [0, 0.58, s * 0.255], [1.05, 0.85, 0.95]);
-    a.limb([0, 0.55, 0.27], [-0.16, 0.3, 0.36], 0.07, 0.06, W).ball(0.07, W, [-0.16, 0.3, 0.36]).limb([-0.16, 0.3, 0.36], [0.2, 0.13, 0.22], 0.06, 0.045, W).ball(0.062, W, [0.23, 0.12, 0.2]);
+    a.limb([0, 0.55, 0.27], [-0.17, 0.4, 0.42], 0.07, 0.06, W).ball(0.07, W, [-0.17, 0.4, 0.42]).limb([-0.17, 0.4, 0.42], [0.2, 0.34, 0.26], 0.06, 0.045, W).ball(0.062, W, [0.24, 0.34, 0.24]);
     a.limb([0, 0.55, -0.27], [0.1, 0.24, -0.33], 0.07, 0.058, W).ball(0.066, W, [0.1, 0.24, -0.33]).limb([0.1, 0.24, -0.33], [0.36, 0.13, -0.16], 0.058, 0.045, W).ball(0.058, W, [0.38, 0.13, -0.15]);
     this.rider.add(a.mesh(steelMat()), b.mesh(cloth()));
     this.shield = makeShield(V);
@@ -239,9 +239,9 @@ export class Knight {
     this.bob = (Math.sin(w - 1.2) * 0.07 - 0.03) * a;
     B.body.position.y = 1.25 + this.bob;
     B.body.rotation.z = Math.sin(w + 0.6) * 0.06 * a;
-    B.neck1.rotation.z = -0.34 * a + Math.sin(w + 2.2) * 0.09 * a + Math.sin(time * 0.6) * 0.03 * (1 - a);
-    B.neck2.rotation.z = -0.1 * a + Math.sin(w + 2.5) * 0.05 * a;
-    B.head.rotation.z = 0.22 * a + Math.sin(w + 2.9) * 0.06 * a + Math.sin(time * 0.8) * 0.05 * (1 - a);
+    B.neck1.rotation.z = -0.74 * a + Math.sin(w + 2.2) * 0.07 * a + Math.sin(time * 0.6) * 0.03 * (1 - a);
+    B.neck2.rotation.z = -0.12 * a + Math.sin(w + 2.5) * 0.05 * a;
+    B.head.rotation.z = 0.52 * a + Math.sin(w + 2.9) * 0.06 * a + Math.sin(time * 0.8) * 0.05 * (1 - a);
     B.tail.rotation.z = -0.1 - 0.6 * a + Math.sin(w * 2) * 0.08 * a;
     B.tail.rotation.x = Math.sin(time * 2) * 0.1;
     this.wave(phase, a);
