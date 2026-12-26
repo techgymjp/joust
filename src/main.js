@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Match, dailyMatch, today } from './match.js';
 import { Run, STEP, distance, speedAt, strides, shieldAt } from './sim.js';
-import { loadHorse, Knight, aimLance, aimDir, makeLance, makeShield } from './knight.js';
+import { loadHorse, Knight, repaint, aimLance, aimDir, makeLance, makeShield } from './knight.js';
 import { buildWorld, loadWorld } from './world.js';
+import * as crest from './crest.js';
 import * as audio from './audio.js';
 import { LANGS, detectLang, setLang, getLang, t } from './lang.js';
 
@@ -35,6 +36,8 @@ let renderer, scene, cam, me, foe, world, dust, splinters, flyer, flag;
 let state = 'load', run = null, clock = 0, simT = 0, acc = 0, idle = 0, plays = 0, dirty = true, lastBreath = 0, fenced = false;
 let hit = null, replayT = 0;
 
+let badge = crest.clean(store.get('crest')); crest.apply(PLAYER, badge);
+
 function setup() {
   renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: Q.antialias, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
@@ -58,7 +61,7 @@ function setup() {
     for (let i = 0; i < n; i++) m.setColorAt(i, c.set(cols[i % cols.length]));
     m.frustumCulled = false; scene.add(m); return m;
   };
-  splinters = bits(Q.splinters, ['#d9b277', '#b98a4d', PLAYER.a, PLAYER.b]); foeBits = bits(Q.splinters >> 1, ['#d9b277', '#b98a4d', '#8a5f33', '#ead3a0']);
+  splinters = bits(Q.splinters, ['#fff']); tintBits(); foeBits = bits(Q.splinters >> 1, ['#d9b277', '#b98a4d', '#8a5f33', '#ead3a0']);
   flyers = CFG.lances.map((c) => { const g = new THREE.Group(), l = makeLance(PLAYER, c.width), tip = l.userData.tip; tip.position.y = -(l.userData.cut + CFG.lance.length) / 2; g.add(tip); g.visible = false; scene.add(g); return g; });
   setLance(1);
 
@@ -79,6 +82,7 @@ function setup() {
   flag.add(pole, pen); scene.add(flag);
   addEventListener('resize', resize); resize();
 }
+function tintBits() { const c = new THREE.Color(), cols = ['#d9b277', '#b98a4d', PLAYER.a, PLAYER.b]; for (let i = 0; i < splinters.count; i++) splinters.setColorAt(i, c.set(cols[i % 4])); splinters.instanceColor.needsUpdate = true; }
 let ratio = 1, light = false;
 function resize() {
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
@@ -203,10 +207,37 @@ function titleCam() {
   cam.position.set(OX + Math.sin(a) * d, 1.5, Math.cos(a) * d); cam.lookAt(OX, 1.72, 0);
 }
 
+// 紋章作り：自分の騎士を手前に立たせ、ゆっくり左右へ向ける
+function crestCam() {
+  foe.root.visible = flag.visible = myShield.visible = splinters.visible = foeBits.visible = flyer.visible = dust.visible = false;
+  me.root.visible = true; me.firstPerson(false); me.lance.userData.setBroken(false); world.focus(2.6, 0);
+  me.root.position.set(2.6, me.root.position.y, 0); me.pose(0, 0, clock); aimLance(me.lance, 84, 0); me.rider.rotation.set(0, 0, 0);
+  const turn = 0.75 + Math.sin((clock - crestAt) * 0.5) * 0.6; me.root.rotation.y = Math.PI / 2 - turn;
+  lens(44, 30); const low = cam.aspect < 1 ? 1.05 : 1.5; cam.position.set(2.6, 1.75, -5.7); cam.lookAt(cam.aspect < 1 ? 2.6 : 1.4, low, 0);
+}
+let crestAt = 0, tab = 'pattern';
+function openCrest() { audio.unlock(); crestAt = clock; me.root.rotation.y = 0; setVenue('meadow'); audio.setRain(0); screen('crest'); showTab(tab); dirty = true; }
+function closeCrest() { store.set('crest', badge); tintBits(); me.root.rotation.y = Math.PI / 2; me.root.position.x = PX; foe.root.visible = true; toTitle(); }
+function setCrest(v) { badge = crest.clean(v); crest.apply(PLAYER, badge); repaint(PLAYER); showTab(tab); audio.play('armor', 0.4, 1.1); dirty = true; }
+function showTab(name) {
+  tab = name; for (const b of $('c-tabs').children) b.setAttribute('aria-selected', b.dataset.tab === name);
+  const box = $('c-box'), focus = document.activeElement?.dataset?.pick; box.dataset.tab = name;
+  box.replaceChildren(...(name === 'color' ? ['a', 'b', 'ink'] : [name]).map((part) => {
+    const row = document.createElement('div'); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', t('c_' + name));
+    row.append(...crest.optionsOf(part).map((o, i) => {
+      const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', badge[part] === i); b.setAttribute('aria-label', `${t('c_' + name)} ${i + 1}`); b.dataset.pick = part + i;
+      if (name === 'color') { b.className = 'dye'; b.style.background = o; }
+      else { const c = document.createElement('canvas'), V = crest.apply({ gold: PLAYER.gold }, { ...badge, [part]: i }); c.width = 88; c.height = 96; crest.badge(c.getContext('2d'), 44, 48, 90, V, part === 'mark'); b.append(c); }
+      b.onclick = () => setCrest({ ...badge, [part]: i }); return b;
+    })); return row;
+  }));
+  if (focus) box.querySelector(`[data-pick="${focus}"]`)?.focus({ preventScroll: true });
+}
+
 // ---------- 進行 ----------
 function screen(name) {
-  for (const id of ['title', 'help', 'pick', 'result']) $(id).hidden = id !== name;
-  $('hint').hidden = true; $('hud').hidden = !match || name === 'title' || name === 'help' || name === 'pick'; $('dash').hidden = name !== null; $('call').classList.remove('go');
+  for (const id of ['title', 'help', 'pick', 'crest', 'result']) $(id).hidden = id !== name;
+  $('hint').hidden = true; $('hud').hidden = !match || name === 'title' || name === 'help' || name === 'pick' || name === 'crest'; $('dash').hidden = name !== null; $('call').classList.remove('go');
 }
 function setVenue(name) { venue = world.venue(name); audio.setRain(state === 'title' ? 0.12 : name === 'rain' ? 0.5 : 0); }
 // 相手の紹介と槍選び
@@ -317,7 +348,7 @@ function frame(now) {
   if (touch && state === 'title' && raw < 0.03) return; // 待っている間は半分のコマ数
   last = now;
   const dt = Math.min(raw, 0.05); clock += dt;
-  if (state === 'title') { if (!$('help').hidden && !dirty) return; world.update(clock, 0); titleCam(); }
+  if (state === 'title') { if (!$('help').hidden && !dirty) return; world.update(clock, 0); $('crest').hidden ? titleCam() : crestCam(); }
   else if (state === 'run' || state === 'after') {
     tune(raw);
     if (state === 'run') {
@@ -371,6 +402,8 @@ for (const [i, l] of CFG.lances.entries()) {
   b.onclick = () => { lanceIndex = i; [...$('k-lances').children].forEach((c, k) => c.setAttribute('aria-checked', k === i)); }; b.setAttribute('aria-checked', i === lanceIndex); $('k-lances').append(b);
 } $('home').onclick = toTitle;
 $('how').onclick = () => { audio.unlock(); screen('help'); }; $('back').onclick = () => screen('title');
+$('crest-open').onclick = openCrest; $('c-done').onclick = closeCrest; $('c-any').onclick = () => { let v; do v = crest.shuffle(); while (v.mark === badge.mark || v.a === badge.a); setCrest(v); };
+for (const b of $('c-tabs').children) b.onclick = () => showTab(b.dataset.tab);
 $('sound').checked = audio.soundOn(); $('sound').onchange = (e) => { audio.unlock(); audio.setSound(e.target.checked); };
 for (const [v, n] of LANGS) $('lang').add(new Option(n, v));
 setLang(detectLang()); $('lang').value = getLang();
@@ -396,9 +429,10 @@ async function photo() {
     [run, hit] = [best.run, best.hit]; renderer.setPixelRatio(1); renderer.setSize(S, S, false); cam.aspect = 1;
     place(run.meet + 0.11); sideCam(1); renderer.render(scene, cam); q.drawImage(renderer.domElement, 0, 0, S, S);
   } finally { [run, hit, state] = keep; resize(); place(replayT); sideCam(1); renderer.render(scene, cam); }
-  const f = getComputedStyle(document.body).fontFamily, line = (s, x, y, size, align, color = '#fff9ea') => { q.font = `800 ${size}px ${f}`; q.textAlign = align; q.lineWidth = size / 7; q.strokeStyle = '#0c1f23'; q.lineJoin = 'round'; q.strokeText(s, x, y, S - 90); q.fillStyle = color; q.fillText(s, x, y, S - 90); };
+  const f = getComputedStyle(document.body).fontFamily, line = (s, x, y, size, align, color = '#fff9ea', W = S - 400) => { q.font = `800 ${size}px ${f}`; q.textAlign = align; q.lineWidth = size / 7; q.strokeStyle = '#0c1f23'; q.lineJoin = 'round'; q.strokeText(s, x, y, W); q.fillStyle = color; q.fillText(s, x, y, W); };
   q.fillStyle = '#0c1f23d9'; q.fillRect(0, S - 196, S, 196); q.fillStyle = '#e6b23c'; q.fillRect(0, S - 200, S, 4);
-  line(t('title'), S / 2, 84, 58, 'center'); line(`${t('you')}  ${match.me} - ${match.them}  ${t(match.foe.id)}`, S / 2, S - 112, 50, 'center', '#e6b23c'); line('techgymjp.github.io/joust  #techgym', S / 2, S - 42, 34, 'center');
+  crest.badge(q, 104, S - 104, 168, PLAYER); crest.badge(q, S - 104, S - 104, 168, foe.livery); // 自分と相手の紋章
+  line(t('title'), S / 2, 84, 58, 'center', '#fff9ea', S - 90); line(`${t('you')}  ${match.me} - ${match.them}  ${t(match.foe.id)}`, S / 2, S - 112, 50, 'center', '#e6b23c'); line('techgymjp.github.io/joust  #techgym', S / 2, S - 42, 34, 'center');
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88));
 }
 

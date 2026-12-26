@@ -37,7 +37,7 @@
   <div class="foot">
     <button id="start" class="main" data-t="start"></button>
     <button id="today" data-t="daily"></button>
-    <button id="how" data-t="how"></button>
+    <div class="two"><button id="crest-open" data-t="crest"></button><button id="how" data-t="how"></button></div>
   </div>
 </main>
 
@@ -48,6 +48,15 @@
     <div id="k-lances" role="radiogroup"></div>
     <button id="go" class="main" data-t="start"></button>
     <button id="k-back" data-t="back"></button>
+  </div>
+</section>
+
+<section id="crest" class="screen" hidden>
+  <div class="sheet">
+    <div><h2 data-t="crest"></h2><p data-t="c_note"></p></div>
+    <div id="c-tabs" role="tablist"><button role="tab" data-tab="pattern" data-t="c_pattern"></button><button role="tab" data-tab="mark" data-t="c_mark"></button><button role="tab" data-tab="color" data-t="c_color"></button></div>
+    <div id="c-box" role="tabpanel"></div>
+    <div class="two"><button id="c-any" data-t="c_any"></button><button id="c-done" class="main" data-t="c_done"></button></div>
   </div>
 </section>
 

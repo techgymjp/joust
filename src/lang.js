@@ -163,10 +163,35 @@ const LAST = {
   ta: ["இன்றைய எதிராளி", "இன்றைய போட்டி முடிந்தது. நாளை புதிய எதிராளி வருவார்.", "ஐவரையும் வென்றீர்கள். சாம்பியன்!", "இலகு ஈட்டி", "சாதாரண ஈட்டி", "கனமான ஈட்டி", "குறைவாக ஆடும், எளிதில் நிற்கும். கேடயத்தில் மட்டுமே உடையும்.", "மார்பிலும் கையிலும் கூட உடையும்.", "அதிகம் இறங்கும். கேடயத்தில் பட்டால் 1 புள்ளி கூடுதல்.", "முதிய வீரர்", "கருப்பு வீரர்", "குறியை முன்பே காட்டுவார். கேடயம் சற்றுப் பெரியது.", "கேடயம் தாழ்வானது. அதிக நேரம் இறக்குங்கள்.", "குதிரை வேகமானது. காத்திருக்க நேரமில்லை.", "கடைசி நொடியில் கேடயத்தைத் தாழ்த்தலாம். ஏமாற்றவும் செய்வார்.", "அதிக ஆட்டம். குறியைத் தாமதமாகக் காட்டி ஏமாற்றுவார்.", "கேடயத்தை நகர்த்த விரலை இடமோ வலமோ நகர்த்துங்கள். எதிராளியின் ஈட்டி சாயும் பக்கம் வைத்தால் தடுக்கலாம். ஈட்டி உங்களை நோக்கிச் சாய்ந்தால் நடுவில் வையுங்கள்.", "“பாய்ச்சல்” ஒரு சுற்றுக்கு ஒருமுறை. பட்டால் 1 புள்ளி கூடுதல்; ஆனால் குதிரை வேகமாகும், ஈட்டி அதிகம் ஆடும்.", "பாய்ச்சல்", "தடுத்தீர்கள்!", "எதிராளியின் ஈட்டியைத் தடுக்கவில்லை.", "உடையவில்லை", "பட்டது, ஆனால் ஈட்டி உடையவில்லை. கேடயத்தைக் குறிவையுங்கள்."],
 };
 
+// 紋章作りの文言
+const CREST_KEYS = ['crest', 'c_note', 'c_pattern', 'c_mark', 'c_color', 'c_any', 'c_done'];
+const CREST = {
+  ja: ["紋章作り", "盾・馬着・槍に付きます。強さは変わりません。", "模様", "印", "色", "おまかせ", "決定"],
+  en: ["Your crest", "Worn on your shield, horse and lance. It never changes your strength.", "Pattern", "Symbol", "Colour", "Surprise me", "Done"],
+  es: ["Tu emblema", "Va en el escudo, el caballo y la lanza. No cambia tu fuerza.", "Diseño", "Símbolo", "Color", "Al azar", "Listo"],
+  pt: ["Seu emblema", "Vai no escudo, no cavalo e na lança. Não muda sua força.", "Padrão", "Símbolo", "Cor", "Aleatório", "Pronto"],
+  de: ["Dein Wappen", "Auf Schild, Pferd und Lanze. Deine Stärke bleibt gleich.", "Muster", "Zeichen", "Farbe", "Zufall", "Fertig"],
+  fr: ["Votre blason", "Sur l’écu, le cheval et la lance. Votre force ne change pas.", "Motif", "Symbole", "Couleur", "Au hasard", "Valider"],
+  it: ["Il tuo stemma", "Su scudo, cavallo e lancia. La tua forza non cambia.", "Motivo", "Simbolo", "Colore", "A caso", "Fatto"],
+  ko: ["문장 만들기", "방패, 말 옷, 창에 새겨집니다. 강함은 변하지 않습니다.", "무늬", "표식", "색", "무작위", "완료"],
+  'zh-TW': ["設計紋章", "會出現在盾牌、馬衣和長槍上，不影響強弱。", "花樣", "圖案", "顏色", "隨機", "完成"],
+  id: ["Buat lambang", "Terpasang di perisai, kuda, dan tombak. Kekuatan tidak berubah.", "Pola", "Simbol", "Warna", "Acak", "Selesai"],
+  ru: ["Ваш герб", "На щите, коне и копье. На силу не влияет.", "Узор", "Знак", "Цвет", "Наугад", "Готово"],
+  vi: ["Tạo huy hiệu", "Hiện trên khiên, áo ngựa và thương. Không đổi sức mạnh.", "Họa tiết", "Biểu tượng", "Màu", "Ngẫu nhiên", "Xong"],
+  tr: ["Armanı yap", "Kalkanda, atta ve mızrakta görünür. Gücün değişmez.", "Desen", "Simge", "Renk", "Rastgele", "Tamam"],
+  th: ["สร้างตราประจำตัว", "ติดบนโล่ ผ้าคลุมม้า และทวน ไม่มีผลต่อความเก่ง", "ลาย", "สัญลักษณ์", "สี", "สุ่ม", "เสร็จ"],
+  ar: ["اصنع شعارك", "يظهر على الترس والحصان والرمح، ولا يغيّر قوتك.", "النقش", "الرمز", "اللون", "عشوائي", "تم"],
+  hi: ["अपना चिह्न बनाएँ", "ढाल, घोड़े और भाले पर दिखेगा। ताकत नहीं बदलती।", "डिज़ाइन", "निशान", "रंग", "कोई भी", "हो गया"],
+  bn: ["নিজের প্রতীক", "ঢাল, ঘোড়া ও বর্শায় থাকবে। শক্তি বদলায় না।", "নকশা", "চিহ্ন", "রং", "যেকোনো", "হয়েছে"],
+  ur: ["اپنا نشان بنائیں", "ڈھال، گھوڑے اور نیزے پر نظر آئے گا۔ طاقت نہیں بدلتی۔", "نقش", "علامت", "رنگ", "کوئی بھی", "ہو گیا"],
+  sw: ["Nembo yako", "Huonekana kwenye ngao, farasi na mkuki. Haibadilishi nguvu.", "Mchoro", "Alama", "Rangi", "Bahati nasibu", "Tayari"],
+  ta: ["உங்கள் சின்னம்", "கேடயம், குதிரை, ஈட்டியில் தெரியும். பலம் மாறாது.", "வடிவம்", "குறி", "நிறம்", "ஏதேனும்", "முடிந்தது"],
+};
+
 export const DICT = Object.fromEntries(Object.entries(T).map(([l, a]) => {
   if (a.length !== KEYS.length) throw new Error(`lang ${l}: ${a.length}/${KEYS.length}`);
-  if (MORE[l]?.length !== MORE_KEYS.length || LAST[l]?.length !== LAST_KEYS.length) throw new Error(`lang ${l}: MORE`);
-  return [l, Object.fromEntries([...KEYS.map((k, i) => [k, a[i]]), ...MORE_KEYS.map((k, i) => [k, MORE[l][i]]), ...LAST_KEYS.map((k, i) => [k, LAST[l][i]])])];
+  if (MORE[l]?.length !== MORE_KEYS.length || LAST[l]?.length !== LAST_KEYS.length || CREST[l]?.length !== CREST_KEYS.length) throw new Error(`lang ${l}: MORE`);
+  return [l, Object.fromEntries([...KEYS.map((k, i) => [k, a[i]]), ...MORE_KEYS.map((k, i) => [k, MORE[l][i]]), ...LAST_KEYS.map((k, i) => [k, LAST[l][i]]), ...CREST_KEYS.map((k, i) => [k, CREST[l][i]])])];
 }));
 
 export function matchLang(code) {

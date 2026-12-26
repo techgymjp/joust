@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Batch, mat4, canvasTexture } from './geo.js';
 import { CFG } from './config.js';
+import { field, mark } from './crest.js';
 
 const BONES = [['root', null, [0, 0, 0]], ['body', 'root', [0, 1.25, 0]], ['neck1', 'body', [0.6, 1.45, 0]],
   ['neck2', 'neck1', [0.78, 1.72, 0]], ['head', 'neck2', [0.95, 1.95, 0]], ['tail', 'body', [-0.84, 1.5, 0]]];
@@ -74,13 +75,22 @@ function wear(c, S, H, n, dark, light) {
   for (let i = 0; i < n / 5; i++) { const x = r() * S, y = r() * H, R = 6 + r() * 50, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, dark); g.addColorStop(1, 'rgba(60,40,20,0)'); c.fillStyle = g; c.globalAlpha = 0.05 + r() * 0.1; c.fillRect(x - R, y - R, R * 2, R * 2); }
   c.globalAlpha = 1;
 }
+// 同じ騎士の盾・槍・布は、同じ絵を分け合う。紋章を変えたら repaint で描き直す
+function painted(livery, name, w, h, draw, rep) {
+  const all = livery.paints ||= {};
+  return (all[name] ||= { tex: canvasTexture(w, h, draw, rep), draw, w, h }).tex;
+}
+export function repaint(livery) {
+  for (const { tex, draw, w, h } of Object.values(livery.paints || {})) { const c = tex.image.getContext('2d'); c.globalAlpha = 1; draw(c, w, h); tex.needsUpdate = true; }
+  livery.plumeMat?.color.set(livery.plume || livery.a).multiplyScalar(2.2);
+}
 export function makeShield(livery, size) {
   const H = size + 0.03, W = H * 0.84, curve = (x) => -x * x * 1.15;
-  const map = canvasTexture(512, 512, (c, S) => {
-    c.fillStyle = livery.a; c.fillRect(0, 0, S, S);
-    c.fillStyle = livery.b; for (let i = 0; i < 4; i += 2) c.fillRect(i * 128, 0, 128, S);
+  const map = painted(livery, 'shield', 512, 512, (c, S) => {
+    field(c, S, livery);
     const dia = (r, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(256, 256 - r); c.lineTo(256 + r * 0.85, 256); c.lineTo(256, 256 + r); c.lineTo(256 - r * 0.85, 256); c.fill(); };
-    dia(150, livery.gold); dia(118, livery.dark); dia(68, livery.gold); // 中心のひし形＝狙い目
+    if (livery.mark) mark(c, 256, 256, 150, livery);
+    else { dia(150, livery.gold); dia(118, livery.dark); dia(68, livery.gold); } // 相手は、中心のひし形＝狙い目
     wear(c, S, S, 260, 'rgba(50,32,18,1)', 'rgba(235,215,175,1)');
   });
   const sh = heater(W, H), bend = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + curve(p.getX(i))); g.computeVertexNormals(); return g; };
@@ -96,7 +106,7 @@ export function makeShield(livery, size) {
 
 export function makeLance(livery, width = 1) {
   const L = CFG.lance.length, back = 0.55;
-  const tex = canvasTexture(256, 1024, (c, w, h) => {
+  const tex = painted(livery, 'lance', 256, 1024, (c, w, h) => {
     c.fillStyle = livery.b; c.fillRect(0, 0, w, h); c.fillStyle = livery.a;
     for (let i = -1; i < 9; i++) { c.beginPath(); c.moveTo(0, i * 128 + 128); c.lineTo(w, i * 128); c.lineTo(w, i * 128 + 64); c.lineTo(0, i * 128 + 192); c.fill(); }
     for (let i = 0; i < 700; i++) { c.globalAlpha = 0.05 + ((i * 37) % 10) * 0.012; c.fillStyle = i % 3 ? '#3a2412' : '#fff3d8'; c.fillRect((i * 73) % w, (i * 191) % h, 1 + (i % 2), 30 + ((i * 53) % 150)); } // 木目
@@ -189,10 +199,11 @@ export class Knight {
     on('body', part('saddle', leather)); this.cantle = on('body', part('cantle', leather));
 
     // 馬着：布として垂らした形。走りに合わせて、すそほど大きくなびく
-    const ct = canvasTexture(512, 512, (q, S) => {
-      q.fillStyle = livery.a; q.fillRect(0, 0, S, S); q.fillStyle = livery.b; q.fillRect(S / 2, 0, S / 2, S);
+    const ct = painted(livery, 'cap', 512, 512, (q, S) => {
+      field(q, S, livery, true);
       const dia = (x, y, col, k) => { q.fillStyle = col; q.beginPath(); q.moveTo(x, y - 62 * k); q.lineTo(x + 42 * k, y); q.lineTo(x, y + 62 * k); q.lineTo(x - 42 * k, y); q.fill(); };
-      for (const [x, y, c1, c2] of [[128, 128, livery.gold, livery.a], [384, 128, livery.a, livery.b], [128, 384, livery.gold, livery.a], [384, 384, livery.a, livery.b]]) { dia(x, y, c1, 1); dia(x, y, c2, 0.7); dia(x, y, c1, 0.4); }
+      if (livery.mark) for (const [x, y] of [[128, 128], [384, 128], [128, 384], [384, 384]]) mark(q, x, y, 54, livery);
+      else for (const [x, y, c1, c2] of [[128, 128, livery.gold, livery.a], [384, 128, livery.a, livery.b], [128, 384, livery.gold, livery.a], [384, 384, livery.a, livery.b]]) { dia(x, y, c1, 1); dia(x, y, c2, 0.7); dia(x, y, c1, 0.4); }
       q.globalAlpha = 0.05; for (let i = 0; i < S; i += 4) { q.fillStyle = i % 8 ? '#000' : '#fff'; q.fillRect(i, 0, 1.5, S); q.fillRect(0, i, S, 1.5); } q.globalAlpha = 1; // 織り目
       wear(q, S, S, 60, 'rgba(60,45,30,1)', 'rgba(255,245,220,1)');
     }, [1, 1]);
@@ -221,9 +232,9 @@ export class Knight {
     this.root.add(this.rider, this.arm);
     const add = (g, n, m, sh) => { const o = new THREE.Mesh(partData[n], m); o.position.y = -1.6; if (g === this.rider) o.scale.set(1 + (this.foe.bulk - 1) * 0.6, 1, this.foe.bulk); o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; };
     add(this.rider, 'rider', steelMat(), true); add(this.arm, 'armR', steelMat(), true);
-    const t = canvasTexture(64, 64, (c) => { c.fillStyle = V.a; c.fillRect(0, 0, 64, 64); c.fillStyle = V.b; c.fillRect(32, 0, 32, 64); c.fillStyle = V.gold; c.fillRect(0, 0, 64, 7); }, [1, 1]);
+    const t = painted(V, 'cloth', 64, 64, (c) => { c.fillStyle = V.a; c.fillRect(0, 0, 64, 64); c.fillStyle = V.b; c.fillRect(32, 0, 32, 64); c.fillStyle = V.gold; c.fillRect(0, 0, 64, 7); }, [1, 1]);
     add(this.rider, 'cloth', new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
-    add(this.rider, 'plume', new THREE.MeshLambertMaterial({ color: new THREE.Color(V.plume || V.a).multiplyScalar(2.2), vertexColors: true, side: THREE.DoubleSide }), true);
+    add(this.rider, 'plume', V.plumeMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(V.plume || V.a).multiplyScalar(2.2), vertexColors: true, side: THREE.DoubleSide }), true);
     this.shield = makeShield(V, this.foe.shieldHalf);
     this.shield.position.set(0.37 + (this.foe.bulk - 1) * 0.2, this.foe.shieldY - 1.6, -0.32);
     this.shield.rotation.y = Math.PI / 2 + 0.38; // 前を向き、やや左へ
