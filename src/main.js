@@ -280,7 +280,7 @@ function showTab(name) {
 // ---------- 進行 ----------
 function screen(name) {
   for (const id of ['title', 'help', 'pick', 'crest', 'pause', 'result']) $(id).hidden = id !== name;
-  $('hint').hidden = true; ads.banner(['title', 'help', 'pause', 'result'].includes(name)); $('hud').hidden = !(match || game) || name === 'title' || name === 'help' || name === 'pick' || name === 'crest'; $('dash').hidden = name !== null; $('call').classList.remove('go');
+  $('hint').hidden = true; ads.banner(['title', 'help', 'pause', 'result'].includes(name)); $('hud').hidden = !(match || game) || name === 'title' || name === 'help' || name === 'pick' || name === 'crest'; $('dash').hidden = $('stop').hidden = name !== null; document.body.dataset.screen = name || ''; $('call').classList.remove('go');
 }
 function setVenue(name) { venue = world.venue(name); audio.setRain(state === 'title' ? 0.12 : name === 'rain' ? 0.5 : 0); }
 // 相手の紹介と槍選び
@@ -437,7 +437,7 @@ function dash() { if (state === 'run' && run.dash()) { audio.play('whoosh', 0.8,
 const press = (v) => {
   if (state === 'run') { run.pressed = v; if (v) $('hint').hidden = true; } else if (v && state === 'replay' && replayT > run.meet - CFG.replay.before + 0.03) endReplay();
 };
-addEventListener('pointerdown', (e) => { audio.unlock(); if (e.target.closest('.screen')) return; if (e.target.closest('#dash')) { e.preventDefault(); return dash(); } if (e.button === 0 && !finger) { finger = { id: e.pointerId, x: e.clientX, at: performance.now(), again: !!run?.everPressed }; press(true); } });
+addEventListener('pointerdown', (e) => { audio.unlock(); if (e.target.closest('.screen')) return; if (e.target.closest('#stop')) { e.preventDefault(); return pause(); } if (e.target.closest('#dash')) { e.preventDefault(); return dash(); } if (e.button === 0 && !finger) { finger = { id: e.pointerId, x: e.clientX, at: performance.now(), again: !!run?.everPressed }; press(true); } });
 addEventListener('pointermove', slide);
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, (e) => { if (finger && e.pointerId !== undefined && e.pointerId !== finger.id) return; finger = null; press(false); });
 document.addEventListener('visibilitychange', () => { press(false); if (document.hidden) pause(); });
@@ -505,7 +505,7 @@ function tune(raw) {
 // ---------- 画面の部品 ----------
 $('start').onclick = () => pick(false); $('today').onclick = () => pick(true); $('ring').onclick = pickRing; $('go').onclick = () => { audio.unlock(); withAd(begin); }; $('k-back').onclick = toTitle; $('redo').onclick = doRedo;
 $('again').onclick = () => { audio.unlock(); if (game) withAd(begin); else begin(); }; // 試合の「次へ」は、相手の紹介を出してから
-$('p-go').onclick = resume; $('p-home').onclick = home;
+$('stop').onclick = pause; $('p-go').onclick = resume; $('p-home').onclick = home;
 for (const [i, l] of CFG.lances.entries()) {
   const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span'); n.dataset.t = l.id; d.dataset.t = 'd_' + l.id; b.append(n, d); b.setAttribute('role', 'radio');
   b.onclick = () => { lanceIndex = i; [...$('k-lances').children].forEach((c, k) => c.setAttribute('aria-checked', k === i)); }; b.setAttribute('aria-checked', i === lanceIndex); $('k-lances').append(b);
