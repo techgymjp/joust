@@ -49,6 +49,7 @@ export class Run {
     this.total = distance(meet) * (1 + foe.speed); // 2頭の間の距離
     this.half = distance(meet);
     this.dashAt = Infinity;
+    this.sway = CFG.sway; this.dashSway = CFG.dash.sway;
     this.guard = 0;        // 盾を寄せた側 -1 左 / 0 中 / 1 右
     this.guardLog = [[0, 0]];
     this.aim = null;       // 相手の狙い { side, tell, fake }
@@ -94,12 +95,12 @@ export class Run {
   get parried() { return !!this.aim && Math.abs(this.guardAt(this.meet) - this.aim.side) < 0.35; }
   get foePoints() { return this.points[this.parried ? 1 : 0]; }
   get tired() {
-    const s = CFG.sway;
+    const s = this.sway;
     return Math.min(1, Math.max(0, (this.level - s.tireAfter) / s.tireTime));
   }
   swayNow() {
-    const s = CFG.sway, run = Math.min(1, speedAt(this.t) / CFG.run.speed);
-    return bounce(this.strides(this.t)) * (s.base + (s.tired - s.base) * this.tired) * run * (this.foe.sway || 1) * this.lance.sway * (this.dashed ? CFG.dash.sway : 1);
+    const s = this.sway, run = Math.min(1, speedAt(this.t) / CFG.run.speed);
+    return bounce(this.strides(this.t)) * (s.base + (s.tired - s.base) * this.tired) * run * (this.foe.sway || 1) * this.lance.sway * (this.dashed ? this.dashSway : 1);
   }
   // 揺れを除いた先端の高さ
   steadyY() { return CFG.lance.gripY + CFG.lance.length * Math.sin(this.deg * D2R); }

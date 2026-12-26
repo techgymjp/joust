@@ -1,0 +1,8 @@
+{
+    "appId": "jp.techgym.joust",
+    "appName": "馬上槍試合",
+    "webDir": "www",
+    "android": {
+        "backgroundColor": "#16343a"
+    }
+}

@@ -52,6 +52,10 @@ export const CFG = {
     { id: 'mid', down: 1, overrun: 1, sway: 1, width: 1, shieldOnly: false, bonus: 0 },
     { id: 'thick', down: 1.05, overrun: 1.35, sway: 1, width: 1.3, shieldOnly: true, bonus: 1 },
   ],
+  // 輪とり。[最初, いちばん難しい時] の順。hardest 走目でいちばん難しくなる
+  //   count 1走の輪の数 / lives 何回外したら終わりか / first 最初の輪までの秒 / gap 輪と輪の間の秒 / rest 最後の輪の後
+  //   dashSway 突撃した時の揺れの倍率（輪が2点になる代わり） / half 輪の半径 / top, low 最初と最後の輪に合う槍の角度 / yaw, yawStep 槍の横向きの角度と、左右1つ分
+  ring: { count: 5, lives: 3, first: 4.3, gap: [1.45, 0.95], rest: 0.75, half: [0.19, 0.12], hardest: 7, top: 20, low: -3.5, yaw: 27, yawStep: 5.5, dashSway: 2.8, sway: { base: [0.06, 0.1], tireAfter: 99 } },
   bouts: 3, // 何本勝負か
   points: { perfect: 3, shield: 3, chest: 2, arm: 1, miss: 0, fence: 0 },
   replay: { before: 0.2, after: 0.13, missAfter: 0, rate: 0.16 },

@@ -40,7 +40,10 @@ export async function loadAudio(progress) {
   const m = await renderMusic(RATE, (v) => progress(0.5 + v * 0.5));
   buf.music = ctx.createBuffer(1, m.length, RATE); buf.music.getChannelData(0).set(m);
 }
-export function unlock() { if (ctx && ctx.state !== 'running') ctx.resume().then(() => setMusic(bgmLevel)).catch(() => {}); }
+// 一時停止や広告の間は、音をすべて止める
+let held = false;
+export function hold(v) { held = v; if (ctx) (v ? ctx.suspend() : ctx.resume()).catch(() => {}); }
+export function unlock() { if (!held && ctx && ctx.state !== 'running') ctx.resume().then(() => setMusic(bgmLevel)).catch(() => {}); }
 // BGM。音量だけを場面で変え、曲は止めずに流し続ける
 export function setMusic(v, slow = 0.4) {
   bgmLevel = v;
@@ -70,4 +73,4 @@ export function setRain(v) {
 let wet;
 export const soundOn = () => on;
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.9 : 0; try { localStorage.setItem('joust.sound', v ? '1' : '0'); } catch { /* 使えない端末 */ } }
-document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (!held) ctx.resume().catch(() => {}); });

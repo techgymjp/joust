@@ -36,7 +36,7 @@
   <h1 data-t="title"></h1>
   <div class="foot">
     <button id="start" class="main" data-t="start"></button>
-    <button id="today" data-t="daily"></button>
+    <div class="two"><button id="today" data-t="daily"></button><button id="ring" data-t="ring"></button></div>
     <div class="two"><button id="crest-open" data-t="crest"></button><button id="how" data-t="how"></button></div>
   </div>
 </main>
@@ -75,7 +75,16 @@
     </dl>
     <label class="row"><span data-t="language"></span><select id="lang"></select></label>
     <label class="row"><span data-t="sound"></span><input id="sound" type="checkbox"></label>
+    <div id="app" hidden><button id="adset" data-t="adset" hidden></button><a href="https://techgym.jp/privacy-policy/" target="_blank" rel="noopener" data-t="privacy"></a><small id="ver"></small></div>
     <button id="back" class="main" data-t="back"></button>
+  </div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <div class="sheet">
+    <h2 data-t="pause"></h2>
+    <button id="p-go" class="main" data-t="resume"></button>
+    <button id="p-home" data-t="home"></button>
   </div>
 </section>
 
@@ -91,8 +100,9 @@
       </svg>
       <div><h2 id="r-name"></h2><p id="r-pts"></p></div>
     </div>
-    <div><p id="r-why"></p><p id="r-guard"></p></div>
+    <div><p id="r-why"></p><p id="r-guard"></p><p id="r-redo"></p></div>
     <p id="r-match" hidden></p>
+    <button id="redo" data-t="redo" hidden></button>
     <button id="again" class="main"></button>
     <div class="two"><button id="share" data-t="share"></button><button id="home" data-t="home"></button></div>
     <p id="toast" role="status" hidden></p>

@@ -5,7 +5,7 @@
 html, body { height: 100%; overflow: hidden; background: var(--teal); color: var(--ivory); touch-action: none; overscroll-behavior: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font: 16px/1.6 var(--f); }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-.screen { position: fixed; inset: 0; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; align-items: center; }
+.screen { position: fixed; inset: 0; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 22px + var(--ad, 0px)); display: flex; flex-direction: column; align-items: center; }
 #load { background: var(--teal); justify-content: center; gap: 14px; z-index: 5; text-align: center; }
 .track { width: min(240px, 60vw); height: 6px; background: #ffffff2e; border-radius: 3px; overflow: hidden; } #bar { height: 100%; width: 0; background: var(--gold); transition: width .15s; }
 
@@ -27,6 +27,9 @@ dl div { display: flex; flex-direction: column; justify-content: space-between; 
 
 #pick { justify-content: flex-end; } #k-step { color: var(--gold); font-weight: 700; } #k-lances { display: grid; gap: 8px; }
 #k-lances button { min-height: 0; padding: 8px 12px; text-align: start; border-color: #ffffff40; display: grid; } #k-lances b { font-size: 17px; line-height: 1.3; } #k-lances span { font-size: 14px; font-weight: 400; line-height: 1.4; } #k-lances [aria-checked=true] { border-color: var(--gold); background: #2b5660; }
+#pause { background: #0c1f2399; justify-content: center; z-index: 4; } #redo { border-style: dashed; } #r-redo { font-size: 14px; opacity: .8; } [data-zone=ring] .score svg { display: none; }
+#app { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; } #app a { color: var(--gold); min-height: 44px; display: inline-flex; align-items: center; } #ver { opacity: .7; margin-inline-start: auto; }
+.two button { overflow-wrap: anywhere; min-width: 0; padding-inline: 8px; line-height: 1.25; }
 #crest { justify-content: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); } #crest .sheet { gap: 10px; padding: 14px; } #crest h2 { font-size: 20px; } #crest p { font-size: 14px; line-height: 1.4; } #crest .two button { font-size: 17px; min-height: 52px; line-height: 1.2; }
 #c-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } #c-tabs button { min-height: 44px; padding: 4px; font-size: 15px; line-height: 1.2; border-color: #ffffff40; overflow-wrap: anywhere; } #c-tabs [aria-selected=true] { border-color: var(--gold); background: #2b5660; }
 #c-box { height: 148px; display: grid; align-content: center; gap: 6px; } #c-box > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } #c-box[data-tab=pattern] > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } #c-box[data-tab=color] > div { display: flex; }
@@ -53,3 +56,5 @@ dl div { display: flex; flex-direction: column; justify-content: space-between; 
 body.replay::before, body.replay::after { content: ""; position: fixed; left: 0; right: 0; height: 7vh; background: #0c1f23; z-index: 1; } body.replay::before { top: 0; } body.replay::after { bottom: 0; }
 @media (max-height: 520px) { h1 { font-size: 34px; margin: 0; } #hud { left: 12px; right: auto; margin: 0; width: 280px; } .foot { grid-template-columns: 1fr 1fr; width: min(560px, 100%); } #result { align-items: flex-end; } #result .sheet { width: 330px; gap: 9px; padding: 12px; } }
 @media (min-width: 900px) { #result { align-items: flex-end; justify-content: center; padding-inline-end: 5vw; } }
+
+@media (max-height: 780px) and (orientation: portrait) { #result { padding-bottom: calc(env(safe-area-inset-bottom) + 10px + var(--ad, 0px)); } #result .sheet { gap: 8px; padding: 12px 14px; } #result .score svg { width: 50px; } #result h2 { font-size: 25px; line-height: 1.15; } #r-pts { font-size: 21px; } #r-why, #r-guard { line-height: 1.35; font-size: 15px; } #r-match { font-size: 20px; padding-top: 6px; line-height: 1.2; } #result button { min-height: 44px; padding-block: 5px; line-height: 1.2; } #result button.main { min-height: 50px; font-size: 19px; } #redo { font-size: 15px; } }

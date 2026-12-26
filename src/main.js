@@ -5,6 +5,8 @@ import { Run, STEP, distance, speedAt, strides, shieldAt } from './sim.js';
 import { loadHorse, Knight, repaint, aimLance, aimDir, makeLance, makeShield } from './knight.js';
 import { buildWorld, loadWorld } from './world.js';
 import * as crest from './crest.js';
+import { RingGame, ringYaw } from './ring.js';
+import * as ads from './ads.js';
 import * as audio from './audio.js';
 import { LANGS, detectLang, setLang, getLang, t } from './lang.js';
 
@@ -24,6 +26,44 @@ const FOE_LOOK = {
   elder: { a: '#27406b', b: '#c9ccd0', gold: '#a9adb3', dark: '#101d35', plume: '#e6e4dc', coat: '#c9c4b8', points: '#8a8278', mane: '#f1ede2' },
   black: { a: '#17161a', b: '#5d5a5c', gold: '#a8842f', dark: '#050506', plume: '#2a2730', coat: '#15120f', points: '#070606', mane: '#0c0a09' },
 };
+
+// 輪とりの柱と輪。柱は向こうの走路に立ち、輪は槍が通る高さにつるす
+let gates = [];
+function makeRings() {
+  const wood = new THREE.MeshLambertMaterial({ color: '#7a5532' }), cord = new THREE.MeshLambertMaterial({ color: '#e8dcc0' }), band = new THREE.MeshLambertMaterial({ color: '#b03222' });
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffc23a', metalness: 0.6, roughness: 0.3, emissive: '#7a4a00' }), dull = new THREE.MeshStandardMaterial({ color: '#b99a5c', metalness: 0.7, roughness: 0.45 });
+  const box = (w, h, d, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.castShadow = true; return o; };
+  gates = Array.from({ length: CFG.ring.count }, () => {
+    const post = new THREE.Group(), pole = box(0.12, 4.3, 0.12, wood), arm = box(2.1, 0.1, 0.1, wood), brace = box(0.07, 1.0, 0.07, wood), r1 = box(0.14, 0.14, 0.14, band);
+    pole.position.set(-2.35, 2.15, 0); arm.position.set(-1.42, 4.2, 0); brace.position.set(-2.02, 3.85, 0); brace.rotation.z = -0.75; r1.position.set(-0.4, 4.2, 0); post.add(pole, arm, brace, r1);
+    const hang = new THREE.Group(), line = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 5), cord), ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 10, 36), gold), ribbon = box(0.09, 0.05, 0.05, band);
+    ring.castShadow = true; hang.add(line, ribbon); const g = { post, hang, line, ring, ribbon, gold, dull }; post.visible = hang.visible = ring.visible = false; scene.add(post, hang, ring); return g;
+  });
+}
+const RING_Z = 48; // 走り出す所
+function placeRing(tm) {
+  const amp = Math.min(1, speedAt(tm) / 6), L = CFG.lance.length;
+  me.root.position.z = RING_Z - run.dist(tm); me.pose(run.strides(tm), amp, clock); me.rider.rotation.set(0, 0, -0.1 * amp);
+  me.lance.userData.setBroken(false); me.lance.position.set(GX, CFG.lance.gripY, GZ); aimLance(me.lance, run.degAt(tm), ringYaw(run.guardAt(tm)));
+  foe.root.visible = splinters.visible = foeBits.visible = flyer.visible = false; struck = null;
+  me.root.updateMatrixWorld(true); let held = 0; const next = run.rings.find((o) => o.t === null || o.t > tm);
+  gates.forEach((g, i) => {
+    const o = run.rings[i], a = o.deg * Math.PI / 180, y = ringYaw(o.side), x = PX + GZ - L * Math.cos(a) * Math.sin(y), z = RING_Z - (o.at - L * Math.cos(a)) - GX - L * Math.cos(a) * Math.cos(y);
+    const past = o.t === null ? -1 : tm - o.t, R = o.half + 0.045; // 輪の内側が、当たる幅になる
+    g.post.visible = g.hang.visible = g.ring.visible = true; g.post.position.set(0, 0, z); g.ring.scale.setScalar(R); g.ring.material = o === next ? g.gold : g.dull;
+    const swing = past > 0 ? Math.sin(past * 8) * Math.exp(-past * 1.6) * (o.got ? 0.5 : o.why !== 'side' && Math.abs(o.d) < o.half + 0.12 ? 0.35 : 0.06) : 0, drop = 4.2 - o.y - R;
+    g.hang.position.set(x, 4.2, z); g.hang.rotation.x = swing; g.line.scale.y = drop; g.line.position.y = -drop / 2; g.ribbon.position.y = -drop + 0.02;
+    if (past >= 0 && o.got) { // 取った輪は、槍をすべって手元に寄る
+      const slid = 1 - Math.exp(-past * 5), at = lerp(L - 0.05, 0.95 + held * 0.07, slid), r = lerp(R, 0.12, slid); held++; g.ring.scale.setScalar(r); // 馬に触れないよう、手前で止めて小さくそろえる
+      _p.set(0, at, 0); me.lance.localToWorld(_p); me.lance.getWorldQuaternion(_q); g.ring.quaternion.copy(_q).multiply(_ringQ); g.ring.position.copy(_p); g.ring.position.y -= r - 0.055;
+    } else { g.ring.quaternion.identity(); g.ring.rotation.x = swing; g.ring.position.set(x, 4.2 - Math.cos(swing) * (4.2 - o.y), z - Math.sin(swing) * (4.2 - o.y)); }
+  });
+  if (venue.dust) puffs(tm, RING_Z, 0, 1); else dust.visible = false;
+  meetZ = me.root.position.z - 1.1; world.focus((PX + OX) / 2, me.root.position.z - 1.8);
+  flag.position.set(PX + 1.25, 0, RING_Z - 5.5); flag.rotation.z = -smoothstep(tm, 0, 0.45) * 1.45;
+}
+const _ringQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+const hideRings = () => gates.forEach((g) => { g.post.visible = g.hang.visible = g.ring.visible = false; });
 
 // 並び：自分は右の走路を奥へ、相手は左の走路を手前へ。お互いの左側ですれ違う
 const PX = 0.75, OX = -0.8, GX = 0.25, GZ = 0.2, SX = 0.32, SZ = 0.32;
@@ -74,6 +114,8 @@ function setup() {
     vertexShader: 'attribute vec4 puff; attribute float fade; varying vec2 u; varying float f; void main() { u = uv; f = fade; vec4 p = viewMatrix * vec4(puff.xyz, 1.); p.xy += position.xy * puff.w; gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform sampler2D map; varying vec2 u; varying float f; void main() { gl_FragColor = vec4(.60, .47, .32, texture2D(map, u).a * f);\n#include <colorspace_fragment>\n}' }));
   dust.frustumCulled = false; dust.renderOrder = 5; scene.add(dust);
+
+  makeRings();
 
   // 出走の合図の旗
   flag = new THREE.Group();
@@ -137,6 +179,7 @@ function burst(mesh, at, a, dir) {
 
 // ある時刻の試合場をそのまま組み立てる。再生も同じ関数で描く
 function place(tm) {
+  if (run.ring) return placeRing(tm);
   const T = run.meet, half = run.half + REACH / 2, k = foe.foe.speed, farHalf = run.half * k + REACH / 2, x = distance(tm), ph = run.strides(tm), mz = half - run.dist(T) - REACH / 2, amp = Math.min(1, speedAt(tm) / 6);
   me.root.position.z = half - run.dist(tm); foe.root.position.z = -farHalf + x * k;
   me.pose(ph, amp, clock); foe.pose(foePhase(tm), amp, clock);
@@ -177,7 +220,7 @@ function puffs(tm, half, farHalf, k_) {
   const A = dust.geometry.attributes, now = run.strides(tm), rate = run.speed(tm) / (2.2 + 0.32 * CFG.run.speed), n = Q.dust / 2;
   for (let i = 0; i < Q.dust; i++) {
     const foeSide = i >= n, k = i % n, leg = k % 4, s = (foeSide ? foePhase(tm) : now) - OFFS[leg], hit_ = Math.floor(s) - (k >> 2), age = (s - Math.floor(s) + (k >> 2)) / (foeSide ? rate * (1 + (k_ - 1) * 0.6) : rate), t0 = tm - age;
-    if (t0 < 0.3 || age > 1.5) { A.fade.setX(i, 0); continue; }
+    if (t0 < 0.3 || age > 1.5 || (foeSide && run.ring)) { A.fade.setX(i, 0); continue; }
     const r = (q) => hash(hit_ * 4 + leg + (foeSide ? 500 : 0), q), x = foeSide ? distance(t0) : run.dist(t0), dir = foeSide ? 1 : -1, z = (foeSide ? -farHalf + x * k_ : half - x) + dir * (leg < 2 ? -0.75 : 0.45);
     A.puff.setXYZW(i, (foeSide ? OX : PX) + (r(1) - 0.5) * (0.4 + age * 0.9), 0.08 + age * (0.35 + r(2) * 0.5), z - dir * age * 0.7, 0.35 + age * (1.1 + r(3)));
     A.fade.setX(i, 0.75 * Math.exp(-age * 2.4) * Math.min(1, age * 14) * Math.min(1, speedAt(t0) / 7));
@@ -189,10 +232,10 @@ function riderCam(tm) {
   me.firstPerson(true); lens(70 + 9 * smoothstep(tm - run.dashAt, 0, 0.5) * (tm > run.dashAt ? 1 : 0), 34);
   const after = Math.max(0, tm - run.meet), sh = after > 0 ? Math.exp(-after * 7) * ((hit ? 0.05 : 0) + (struck ? 0.07 : 0)) : 0;
   cam.position.set(PX - 0.06 + Math.sin(clock * 91) * sh, 2.13 + me.bob * 0.35 + Math.sin(clock * 77) * sh, me.root.position.z + 0.75);
-  cam.rotation.set(-0.055 + sh * Math.sin(clock * 60) * 0.4, 0.08, 0, 'YXZ');
+  cam.rotation.set(-0.055 + sh * Math.sin(clock * 60) * 0.4, run.ring ? 0.2 : 0.08, 0, 'YXZ');
   // 自分の盾。寄せた側へ動く
   const g = run.guardAt(Math.min(tm, run.meet)), kick = after > 0 && run.aim ? Math.exp(-after * 6) * 0.12 : 0;
-  myShield.visible = true; myShield.position.set(cam.position.x - 0.10 + g * 0.21, 1.79 + me.bob * 0.6 - kick * 0.5, cam.position.z - 0.98 + kick); myShield.rotation.set(-0.32, g * -0.35, g * -0.16);
+  myShield.visible = !run.ring; myShield.position.set(cam.position.x - 0.10 + g * 0.21, 1.79 + me.bob * 0.6 - kick * 0.5, cam.position.z - 0.98 + kick); myShield.rotation.set(-0.32, g * -0.35, g * -0.16);
 }
 function sideCam(k) {
   myShield.visible = false; me.firstPerson(false); lens(48, 47);
@@ -236,13 +279,13 @@ function showTab(name) {
 
 // ---------- 進行 ----------
 function screen(name) {
-  for (const id of ['title', 'help', 'pick', 'crest', 'result']) $(id).hidden = id !== name;
-  $('hint').hidden = true; $('hud').hidden = !match || name === 'title' || name === 'help' || name === 'pick' || name === 'crest'; $('dash').hidden = name !== null; $('call').classList.remove('go');
+  for (const id of ['title', 'help', 'pick', 'crest', 'pause', 'result']) $(id).hidden = id !== name;
+  $('hint').hidden = true; ads.banner(['title', 'help', 'pause', 'result'].includes(name)); $('hud').hidden = !(match || game) || name === 'title' || name === 'help' || name === 'pick' || name === 'crest'; $('dash').hidden = name !== null; $('call').classList.remove('go');
 }
 function setVenue(name) { venue = world.venue(name); audio.setRain(state === 'title' ? 0.12 : name === 'rain' ? 0.5 : 0); }
 // 相手の紹介と槍選び
 function pick(isDaily) {
-  audio.unlock(); daily = isDaily; state = 'title'; run = null; hit = null;
+  audio.unlock(); game = null; ringMode = false; $('k-lances').hidden = false; daily = isDaily; state = 'title'; run = null; hit = null;
   const saved = daily ? store.get('daily') : null, d = daily ? dailyMatch() : null, done = saved?.day === today() && saved.done;
   match = null; setFoe(daily ? d.index : ladder()); setVenue(foe.foe.venue); if (foe.foe.venue !== 'rain') audio.setRain(0);
   $('k-step').textContent = daily ? t('daily') : `${foeIndex + 1} / ${CFG.foes.length}`;
@@ -250,14 +293,70 @@ function pick(isDaily) {
   $('k-done').hidden = !done; $('k-lances').hidden = $('go').hidden = done;
   screen('pick'); dirty = true;
 }
+// ---- 輪とり
+let ringMode = false, game = null, ringShot = null, redo = 0, before = null;
+function pickRing() {
+  audio.unlock(); ringMode = true; daily = false; match = game = run = hit = null; state = 'title'; setFoe(ladder()); setVenue('meadow');
+  $('k-step').textContent = t('r_best', { n: store.get('ring') || 0 }); $('k-name').textContent = t('ring'); $('k-desc').textContent = t('r_desc');
+  $('k-done').hidden = $('k-lances').hidden = true; $('go').hidden = false; screen('pick'); dirty = true;
+}
+function beginRing() {
+  if (!game || game.over) { game = new RingGame(); ringShot = null; redo = 0; }
+  ringRun();
+}
+function ringRun() {
+  before = { level: game.level, score: game.score, misses: game.misses, shot: ringShot }; setLance(1); setVenue(['meadow', 'sea', 'rain'][game.level % 3]);
+  run = game.next(); hit = null; simT = acc = 0; fenced = false; lastBreath = 0; plays++;
+  me.root.visible = flag.visible = true; screen(null); $('hint').hidden = plays > 3; hud(); flash(t('r_run', { n: game.level }), t('ring'));
+  state = 'run'; $('dash').classList.remove('used'); audio.setMusic(0.35, 0.3); audio.play('horn', 0.5);
+}
+function ringPass(o) {
+  game.add(o); hud();
+  if (o.got) { audio.play('clank', 0.6, 1.5 + 0.12 * run.rings.filter((q) => q.got).length); audio.play('cheer', 0.25 + 0.1 * o.points); navigator.vibrate?.(35); ringShot = { run, t: run.t + 0.03, level: game.level - 1 }; }
+  else { audio.play('whoosh', 0.7); say('miss'); navigator.vibrate?.(60); }
+  if (game.over) { state = 'after'; run.pressed = false; }
+}
+function ringResult() {
+  if (ringShot) { run = ringShot.run; replayT = ringShot.t; setVenue(['meadow', 'sea', 'rain'][ringShot.level % 3]); } else replayT = simT;
+  state = 'result'; hit = null; const best = store.get('ring') || 0, n = game.score, fresh = n > best; if (fresh) store.set('ring', n);
+  $('r-name').textContent = t('r_pts', { n }); $('r-pts').textContent = fresh ? t('r_new') : t('r_best', { n: best }); $('r-why').textContent = t('w_' + game.why); $('r-guard').textContent = '';
+  $('result').dataset.zone = 'ring'; $('r-match').hidden = true; $('again').hidden = false; $('again').textContent = t('rematch');
+  audio.play(fresh ? 'cheer' : 'horn', fresh ? 1.1 : 0.25, fresh ? 1 : 0.7); audio.setMusic(0.5); audio.setRain(0); audio.setWind(0.12);
+  ready = null; const g = game; setTimeout(() => { if (state === 'result' && game === g) ready = photo(); }, 900);
+  hud(); $('toast').hidden = true; screen('result'); offerRedo(); dirty = true; $('again').focus({ preventScroll: true });
+}
+// 広告を見て、失敗した1本（輪とりは最後の1走）を、同じ条件でやり直す。アプリ版だけ。1試合に5回まで
+const REDO = 5;
+function offerRedo() {
+  const failed = game ? game.over : match && !match.daily && !match.won && run.result?.points === 0;
+  $('redo').hidden = !(state === 'result' && failed && redo < REDO && ads.canReward()); $('r-redo').textContent = redo ? t('redoN', { n: redo }) : '';
+}
+async function doRedo() {
+  $('redo').disabled = true; const ok = await ads.reward(); $('redo').disabled = false;
+  if (!ok || state !== 'result') return offerRedo();
+  redo++;
+  if (game) { Object.assign(game, before); delete game.shot; ringShot = before.shot; ringRun(); }
+  else { match.mine.pop(); match.theirs.pop(); match.parries.pop(); shots.pop(); begin(); }
+}
+// ---- 一時停止
+let paused = false;
+function pause() { if (paused || !(state === 'run' || state === 'after' || state === 'replay')) return; paused = true; finger = null; run.pressed = false; audio.hold(true); $('pause').hidden = false; ads.banner(true); }
+function unpause() { paused = false; $('pause').hidden = true; audio.hold(false); }
+const resume = () => withAd(() => { unpause(); ads.banner(false); });
+// アプリでは、決まった場面で全画面広告をはさむ。Web 版では、そのまま進む
+let waiting = false;
+async function withAd(f) { if (!ads.native) return f(); if (waiting) return; waiting = true; await ads.interstitial(); waiting = false; f(); }
+const home = () => withAd(() => { if (paused) unpause(); document.body.classList.remove('replay'); toTitle(); });
+
 const ladder = () => clamp(want ?? (store.get('foe') || 0), 0, CFG.foes.length - 1);
 let want = null;
-function toTitle() { match = null; state = 'title'; run = null; hit = null; setFoe(ladder()); setVenue(foe.foe.venue); audio.setRain(0); audio.setWind(0.12); audio.setMusic(0.5); screen('title'); dirty = true; }
+function toTitle() { match = game = null; hideRings(); state = 'title'; run = null; hit = null; setFoe(ladder()); setVenue(foe.foe.venue); audio.setRain(0); audio.setWind(0.12); audio.setMusic(0.5); screen('title'); dirty = true; }
 function begin() {
-  audio.unlock();
+  audio.unlock(); if (ringMode) return beginRing();
+  hideRings(); foe.root.visible = true;
   if (match?.over) return pick(false);
   if (!match) {
-    match = daily ? dailyMatch() : new Match(foeIndex); shots = [];
+    match = daily ? dailyMatch() : new Match(foeIndex); shots = []; redo = 0;
     const s = daily && store.get('daily'); if (s && s.day === today() && !s.done) { match.mine = s.mine; match.theirs = s.theirs; match.parries = s.parries; } // 途中で閉じても続きから
   }
   setLance(lanceIndex); setVenue(match.foe.venue);
@@ -268,10 +367,17 @@ function begin() {
 }
 // 上の点数表
 function hud() {
+  $('t-foe').hidden = !!game;
+  if (game) { // 輪とり：この走の輪と、外した数
+    const pips = (id, a) => $(id).replaceChildren(...a.map(([s, c]) => { const e = document.createElement('i'); e.textContent = s; e.className = c; return e; })), nx = run.next;
+    pips('p-me', run.rings.map((o) => (o.got === null ? ['', o === nx ? 'now' : 'yet'] : [o.got ? o.points : '×', '']))); $('t-me').textContent = game.score;
+    pips('p-foe', Array.from({ length: CFG.ring.lives }, (_, i) => (i < game.misses ? ['×', ''] : ['', 'yet']))); $('n-foe').textContent = t('r_miss'); return;
+  }
   const row = (id, list) => { const n = Math.max(CFG.bouts, match.bout + (match.over || state === 'result' && !match.tied ? 0 : 1)); $(id).replaceChildren(...Array.from({ length: n }, (_, i) => { const e = document.createElement('i'); e.textContent = list[i] ?? ''; e.className = i === match.bout && !match.over ? 'now' : list[i] === undefined ? 'yet' : ''; return e; })); };
   row('p-me', match.mine); row('p-foe', match.theirs);
   $('n-foe').textContent = t(match.foe.id); $('t-me').textContent = match.me; $('t-foe').textContent = match.them;
 }
+function flash(a, b) { const c = $('call'); $('c-n').textContent = a; $('c-foe').textContent = b; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
 function say(key) { const c = $('call'); $('c-n').textContent = t(key); $('c-foe').textContent = ''; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
 function call() {
   const c = $('call'); $('c-foe').textContent = t(match.foe.id); $('c-n').textContent = match.bout >= CFG.bouts ? t('tie') : t('bout', { n: match.bout + 1 });
@@ -314,7 +420,7 @@ function endReplay() {
   $('again').textContent = t(!m.over ? 'next' : !m.won ? 'rematch' : last ? 'restart' : 'nextFoe');
   if (m.over) audio.play(m.won ? 'cheer' : 'horn', m.won ? 1.1 : 0.25, m.won ? 1 : 0.7);
   hud();
-  audio.setMusic(r.hit ? 0.5 : 0.3); $('toast').hidden = true; screen('result'); dirty = true;
+  audio.setMusic(r.hit ? 0.5 : 0.3); $('toast').hidden = true; screen('result'); offerRedo(); dirty = true;
   $('again').focus({ preventScroll: true });
 }
 
@@ -334,8 +440,8 @@ const press = (v) => {
 addEventListener('pointerdown', (e) => { audio.unlock(); if (e.target.closest('.screen')) return; if (e.target.closest('#dash')) { e.preventDefault(); return dash(); } if (e.button === 0 && !finger) { finger = { id: e.pointerId, x: e.clientX, at: performance.now(), again: !!run?.everPressed }; press(true); } });
 addEventListener('pointermove', slide);
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, (e) => { if (finger && e.pointerId !== undefined && e.pointerId !== finger.id) return; finger = null; press(false); });
-document.addEventListener('visibilitychange', () => press(false));
-addEventListener('keydown', (e) => { if (state === 'run' && !e.repeat) { if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveGuard(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') moveGuard(1); if (e.code.startsWith('Shift')) dash(); } });
+document.addEventListener('visibilitychange', () => { press(false); if (document.hidden) pause(); });
+addEventListener('keydown', (e) => { if (state === 'run' && !e.repeat) { if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveGuard(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') moveGuard(1); if (e.code.startsWith('Shift')) dash(); if (e.code === 'Escape') pause(); } });
 addEventListener('keydown', (e) => { if (e.code !== 'Space' || !(state === 'run' || state === 'after' || state === 'replay')) return; e.preventDefault(); if (!e.repeat) press(true); });
 addEventListener('keyup', (e) => { if (e.code === 'Space') { if (state === 'run') e.preventDefault(); press(false); } });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -346,7 +452,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000;
   if (touch && state === 'title' && raw < 0.03) return; // 待っている間は半分のコマ数
-  last = now;
+  last = now; if (paused) return;
   const dt = Math.min(raw, 0.05); clock += dt;
   if (state === 'title') { if (!$('help').hidden && !dirty) return; world.update(clock, 0); $('crest').hidden ? titleCam() : crestCam(); }
   else if (state === 'run' || state === 'after') {
@@ -354,17 +460,18 @@ function frame(now) {
     if (state === 'run') {
       acc += dt;
       while (acc >= STEP && !run.result) {
-        acc -= STEP; run.step();
+        acc -= STEP; run.step(); if (run.passed) { ringPass(run.passed); if (state !== 'run') break; }
         for (let i = 0; i < run.hooves; i++) audio.play('hoof', 0.55 + Math.random() * 0.12, 0.92 + Math.random() * 0.16);
       }
       simT = run.t; sounds();
-      if (run.result) impact();
+      if (run.result) { if (run.ring) state = 'after'; else impact(); }
     } else {
       const a = run.strides(simT); simT += dt;
       if (Math.floor(run.strides(simT) * 2) > Math.floor(a * 2)) audio.play('hoof', 0.35);
     }
     place(simT); riderCam(simT); world.update(clock, hit ? 1 : 0);
-    if (state === 'after' && simT > run.meet + (hit ? 0.62 : 0.5)) startReplay();
+    if (run.ring) { if (state === 'after' && simT > run.t + (game.over ? 1 : 0.5)) { if (game.over) ringResult(); else ringRun(); } }
+    else if (state === 'after' && simT > run.meet + (hit ? 0.62 : 0.5)) startReplay();
   } else if (state === 'replay') {
     const from = run.meet - CFG.replay.before, to = run.meet + (hit ? CFG.replay.after : CFG.replay.missAfter), was = replayT;
     replayT += dt * CFG.replay.rate;
@@ -379,7 +486,7 @@ function frame(now) {
   renderer.render(scene, cam);
 }
 function sounds() {
-  const left = run.meet - simT; $('dash').disabled = !run.canDash;
+  const left = run.ring ? 9 : run.meet - simT; $('dash').disabled = !run.canDash;
   if (left < 1.1) audio.setMusic(0, 0.12); // すれ違う直前は、ひづめだけを残す
   audio.setWind(left < 0.9 ? 0 : 0.18 + 0.3 * run.speed(simT) / CFG.run.speed);
   if (left > 1 && simT - lastBreath > 1.15) { lastBreath = simT; audio.play('breath', 0.35 + run.tired * 0.4, 0.95 + run.tired * 0.25); }
@@ -396,12 +503,14 @@ function tune(raw) {
 }
 
 // ---------- 画面の部品 ----------
-$('start').onclick = () => pick(false); $('today').onclick = () => pick(true); $('go').onclick = begin; $('k-back').onclick = toTitle; $('again').onclick = begin;
+$('start').onclick = () => pick(false); $('today').onclick = () => pick(true); $('ring').onclick = pickRing; $('go').onclick = () => { audio.unlock(); withAd(begin); }; $('k-back').onclick = toTitle; $('redo').onclick = doRedo;
+$('again').onclick = () => { audio.unlock(); if (game) withAd(begin); else begin(); }; // 試合の「次へ」は、相手の紹介を出してから
+$('p-go').onclick = resume; $('p-home').onclick = home;
 for (const [i, l] of CFG.lances.entries()) {
   const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('span'); n.dataset.t = l.id; d.dataset.t = 'd_' + l.id; b.append(n, d); b.setAttribute('role', 'radio');
   b.onclick = () => { lanceIndex = i; [...$('k-lances').children].forEach((c, k) => c.setAttribute('aria-checked', k === i)); }; b.setAttribute('aria-checked', i === lanceIndex); $('k-lances').append(b);
-} $('home').onclick = toTitle;
-$('how').onclick = () => { audio.unlock(); screen('help'); }; $('back').onclick = () => screen('title');
+} $('home').onclick = home;
+$('how').onclick = () => { audio.unlock(); screen('help'); }; $('back').onclick = () => withAd(() => screen('title'));
 $('crest-open').onclick = openCrest; $('c-done').onclick = closeCrest; $('c-any').onclick = () => { let v; do v = crest.shuffle(); while (v.mark === badge.mark || v.a === badge.a); setCrest(v); };
 for (const b of $('c-tabs').children) b.onclick = () => showTab(b.dataset.tab);
 $('sound').checked = audio.soundOn(); $('sound').onchange = (e) => { audio.unlock(); audio.setSound(e.target.checked); };
@@ -409,8 +518,13 @@ for (const [v, n] of LANGS) $('lang').add(new Option(n, v));
 setLang(detectLang()); $('lang').value = getLang();
 $('lang').onchange = (e) => setLang(e.target.value, true);
 $('share').onclick = async () => {
-  const r = run.result, m = match, text = (m.over ? t('shareText', { r: t(m.foe.id), p: `${m.me} - ${m.them} ${t(m.won ? 'won' : 'lost')}` }) : t('shareText', { r: t(r.zone), p: t('pts', { n: r.points }) })) + ' #techgym';
+  const r = run.result, m = match, text = (game ? t('shareText', { r: t('ring'), p: t('r_pts', { n: game.score }) }) : m.over ? t('shareText', { r: t(m.foe.id), p: `${m.me} - ${m.them} ${t(m.won ? 'won' : 'lost')}` }) : t('shareText', { r: t(r.zone), p: t('pts', { n: r.points }) })) + (redo ? ` (${t('redoN', { n: redo })})` : '') + ' #techgym';
   const full = `${text} ${SHARE_URL}`, box = $('toast'), blob = await (ready || (state === 'result' ? photo() : null)), file = blob && new File([blob], 'joust.jpg', { type: 'image/jpeg' });
+  if (ads.native) try { // アプリでは、端末の共有メニューを開く
+    const Share = ads.plugin('Share'), Files = ads.plugin('Filesystem'), o = { title: t('title'), text: full };
+    if (blob && Files) { const data = await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(blob); }); o.files = [(await Files.writeFile({ path: 'joust.jpg', data, directory: 'CACHE' })).uri]; }
+    await Share.share(o); return;
+  } catch (e) { if (/cancel/i.test(e?.message || '')) return; }
   if (navigator.share) try {
     if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ text: full, files: [file] }); else await navigator.share({ title: t('title'), text, url: SHARE_URL });
     return;
@@ -423,16 +537,16 @@ $('share').onclick = async () => {
 // 槍が砕けた瞬間を横から撮った1枚。3本のうち、いちばん点の高い本を使う
 let ready = null;
 async function photo() {
-  const best = shots.reduce((a, b) => (b.run.result.points >= a.run.result.points ? b : a), shots[0]); if (!best) return null;
+  const best = game ? ringShot : shots.reduce((a, b) => (b.run.result.points >= a.run.result.points ? b : a), shots[0]); if (!best) return null;
   const keep = [run, hit, state], S = 1080, c = document.createElement('canvas'), q = c.getContext('2d'); c.width = c.height = S;
   try {
     [run, hit] = [best.run, best.hit]; renderer.setPixelRatio(1); renderer.setSize(S, S, false); cam.aspect = 1;
-    place(run.meet + 0.11); sideCam(1); renderer.render(scene, cam); q.drawImage(renderer.domElement, 0, 0, S, S);
+    place(game ? best.t : run.meet + 0.11); sideCam(1); renderer.render(scene, cam); q.drawImage(renderer.domElement, 0, 0, S, S);
   } finally { [run, hit, state] = keep; resize(); place(replayT); sideCam(1); renderer.render(scene, cam); }
   const f = getComputedStyle(document.body).fontFamily, line = (s, x, y, size, align, color = '#fff9ea', W = S - 400) => { q.font = `800 ${size}px ${f}`; q.textAlign = align; q.lineWidth = size / 7; q.strokeStyle = '#0c1f23'; q.lineJoin = 'round'; q.strokeText(s, x, y, W); q.fillStyle = color; q.fillText(s, x, y, W); };
   q.fillStyle = '#0c1f23d9'; q.fillRect(0, S - 196, S, 196); q.fillStyle = '#e6b23c'; q.fillRect(0, S - 200, S, 4);
-  crest.badge(q, 104, S - 104, 168, PLAYER); crest.badge(q, S - 104, S - 104, 168, foe.livery); // 自分と相手の紋章
-  line(t('title'), S / 2, 84, 58, 'center', '#fff9ea', S - 90); line(`${t('you')}  ${match.me} - ${match.them}  ${t(match.foe.id)}`, S / 2, S - 112, 50, 'center', '#e6b23c'); line('techgymjp.github.io/joust  #techgym', S / 2, S - 42, 34, 'center');
+  crest.badge(q, 104, S - 104, 168, PLAYER); crest.badge(q, S - 104, S - 104, 168, game ? PLAYER : foe.livery); // 自分と相手の紋章
+  line(t('title'), S / 2, 84, 58, 'center', '#fff9ea', S - 90); line(game ? `${t('ring')}  ${t('r_pts', { n: game.score })}` : `${t('you')}  ${match.me} - ${match.them}  ${t(match.foe.id)}`, S / 2, S - 112, 50, 'center', '#e6b23c'); line('techgymjp.github.io/joust  #techgym', S / 2, S - 42, 34, 'center');
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88));
 }
 
@@ -446,15 +560,32 @@ async function photo() {
     run = new Run(CFG.foes[0], 7); run.aim = { side: 0, tell: 2, fake: null }; run.history = [2]; venue = world.venue('meadow');
     hit = { x: OX + SZ, y: 1.86, z: 0, deg: 2 };
     for (let i = CFG.foes.length - 1; i >= 0; i--) { setFoe(i); place(run.meet + 0.1); sideCam(1); renderer.render(scene, cam); riderCam(run.meet + 0.1); renderer.render(scene, cam); }
-    const w = +new URLSearchParams(location.search).get('foe'); if (w >= 1 && w <= CFG.foes.length) want = w - 1;
-    bar(1); $('load').hidden = true; toTitle(); requestAnimationFrame(frame);
+    run = new RingGame(1).next(); run.t = 2; run.history = [60]; place(2); riderCam(2); renderer.render(scene, cam); hideRings();
+    const w = +new URLSearchParams(location.search).get('foe'); if (w >= 1 && w <= CFG.foes.length) want = w - 1; // @web-only
+    bar(1); $('load').hidden = true; toTitle(); requestAnimationFrame(frame); setupApp();
   } catch (e) { console.error(e); $('load').textContent = t('error'); }
 })();
 
-// 確認用（?test）：好きな瞬間を1枚だけ描く
+// アプリ版：戻るボタン、広告、版の表示
+function setupApp() {
+  ads.init(() => { $('adset').hidden = !ads.needsPrivacy(); offerRedo(); });
+  $('adset').onclick = ads.privacyOptions; $('app').hidden = !ads.native; $('ver').textContent = globalThis.APP_VERSION || '';
+  ads.plugin('App')?.addListener('backButton', () => {
+    if (waiting) return;
+    if (paused) return resume();
+    if (state === 'run' || state === 'after' || state === 'replay') return pause();
+    if (!$('help').hidden) return $('back').click();
+    if (!$('crest').hidden) return closeCrest();
+    if (!$('pick').hidden) return toTitle();
+    ads.plugin('App').exitApp();
+  });
+}
+
+// @web-only-start 確認用（?test）：好きな瞬間を1枚だけ描く
 if (new URLSearchParams(location.search).has('test')) window.__joust = {
   get state() { return state; }, get run() { return run; }, CFG, press, info: () => renderer.info.render,
-  get match() { return match; },
+  get match() { return match; }, get game() { return game; },
+  shoot(r) { ratio = r; resize(); place(simT); riderCam(simT); renderer.render(scene, cam); }, // 止めたまま、細かく描き直す
   still(kind, dt = 0, tip = 1.86, broke = true, who = 0, side = 0, guard = 0, dashAt = 0, lance = 1) {
     setFoe(who); setLance(lance); venue = null; setVenue(foe.foe.venue);
     state = 'still'; screen(null); clock = 3; me.root.visible = flag.visible = true;
@@ -464,3 +595,4 @@ if (new URLSearchParams(location.search).has('test')) window.__joust = {
     renderer.render(scene, cam);
   },
 };
+// @web-only-end
