@@ -95,7 +95,17 @@ keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2
 
 3. リポジトリの Settings → Secrets and variables → Actions に4つ登録する：`ANDROID_KEYSTORE_BASE64`（upload.jks を base64 にした文字列）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`（`upload`）、`ANDROID_KEY_PASSWORD`
 4. Actions の「Android build」を実行し、Artifacts の `joust-release-aab` を Play Console に上げる
-5. ストアの文面と画像は `docs/store/` にある
+5. ストアの文面と画像は `docs/store/` にある（20言語）。登録と申請は [play-publisher](https://github.com/techgymjp/play-publisher) から行う
+
+ストアの文言は `tools/store/texts/` を直して `node tools/store/listings.mjs`。画面を撮り直すときは、`python3 -m http.server 8123` を動かして次を実行する（Playwright が必要）。
+
+```bash
+node tools/store/capture.cjs /tmp/shots ja,en
+```
+
+```bash
+node tools/store/compose.cjs /tmp/shots tools/store/texts ja-JP,en-US
+```
 
 版の番号は `package.json` の `version` と、ビルドの通し番号。
 

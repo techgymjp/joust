@@ -586,6 +586,7 @@ if (new URLSearchParams(location.search).has('test')) window.__joust = {
   get state() { return state; }, get run() { return run; }, CFG, press, info: () => renderer.info.render,
   get match() { return match; }, get game() { return game; },
   shoot(r) { ratio = r; resize(); place(simT); riderCam(simT); renderer.render(scene, cam); }, // 止めたまま、細かく描き直す
+  sharp(r) { ratio = r; resize(); }, // 解像度を決めて描き直す
   still(kind, dt = 0, tip = 1.86, broke = true, who = 0, side = 0, guard = 0, dashAt = 0, lance = 1) {
     setFoe(who); setLance(lance); venue = null; setVenue(foe.foe.venue);
     state = 'still'; screen(null); clock = 3; me.root.visible = flag.visible = true;
