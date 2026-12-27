@@ -4,6 +4,6 @@
     <string name="title_activity_main">Jousting</string>
     <string name="package_name">jp.techgym.joust</string>
     <string name="custom_url_scheme">jp.techgym.joust</string>
-    <!-- AdMob のアプリ ID。今は Google のテスト用。登録したら差し替える -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- AdMob のアプリ ID -->
+    <string name="admob_app_id">ca-app-pub-6411535997477460~7554693284</string>
 </resources>
