@@ -82,7 +82,7 @@ Web 版には出ません。
 
 - 動作確認用の APK は、いつも Google のテスト広告。自分で押しても問題ない
 - 本番の広告は、Google Play 用（.aab）だけに入る。本番の広告を自分で押すとアカウント停止の対象になる
-- 広告ユニット ID は `src/ads.js` の `PRODUCTION`、アプリ ID は `android/app/src/main/res/values/strings.xml` の `admob_app_id`。全画面とリワードのユニット ID はまだ未登録で、空の種類は本番では出ない
+- 広告ユニット ID は `src/ads.js` の `PRODUCTION`、アプリ ID は `android/app/src/main/res/values/strings.xml` の `admob_app_id`。登録済み。ユニット ID を空にした種類は、本番では出ない
 
 ### Google Play に出すまで
 

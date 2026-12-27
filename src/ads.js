@@ -4,7 +4,7 @@ import * as audio from './audio.js';
 
 const TEST = { banner: 'ca-app-pub-3940256099942544/9214589741', inter: 'ca-app-pub-3940256099942544/1033173712', reward: 'ca-app-pub-3940256099942544/5224354917' };
 // AdMob で作った広告ユニットの ID をここへ入れる。空の種類は、本番では出さない
-const PRODUCTION = { banner: 'ca-app-pub-6411535997477460/8676203264', inter: '', reward: '' };
+const PRODUCTION = { banner: 'ca-app-pub-6411535997477460/8676203264', inter: 'ca-app-pub-6411535997477460/3423876588', reward: 'ca-app-pub-6411535997477460/1456188797' };
 const RETRY_MS = 20000, WAIT_MS = 8000;
 
 const cap = globalThis.Capacitor;
