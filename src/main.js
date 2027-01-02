@@ -569,7 +569,7 @@ async function photo() {
 // アプリ版：戻るボタン、広告、版の表示
 function setupApp() {
   ads.init(() => { $('adset').hidden = !ads.needsPrivacy(); offerRedo(); });
-  $('adset').onclick = ads.privacyOptions; $('app').hidden = !ads.native; $('ver').textContent = globalThis.APP_VERSION || '';
+  $('adset').onclick = ads.privacyOptions; $('app').hidden = !ads.native; $('play').hidden = ads.native; $('ver').textContent = globalThis.APP_VERSION || '';
   ads.plugin('App')?.addListener('backButton', () => {
     if (waiting) return;
     if (paused) return resume();

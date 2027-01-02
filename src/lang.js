@@ -189,6 +189,7 @@ const CREST = {
 };
 
 // 輪とり・一時停止・アプリ版の文言
+const PLAY = { ja: 'Android版（Google Play）', en: 'Android app (Google Play)', es: 'App para Android (Google Play)', pt: 'App para Android (Google Play)', de: 'Android-App (Google Play)', fr: 'Appli Android (Google Play)', it: 'App Android (Google Play)', ko: 'Android 앱 (Google Play)', id: 'Aplikasi Android (Google Play)', ru: 'Приложение для Android (Google Play)', vi: 'Ứng dụng Android (Google Play)', tr: 'Android uygulaması (Google Play)', th: 'แอป Android (Google Play)', ar: 'تطبيق Android (Google Play)', hi: 'Android ऐप (Google Play)', bn: 'Android অ্যাপ (Google Play)', ur: 'Android ایپ (Google Play)', sw: 'Programu ya Android (Google Play)', ta: 'Android செயலி (Google Play)', 'zh-TW': 'Android 版（Google Play）' }; // Web 版だけに出す
 const RING_KEYS = ['ring', 'r_desc', 'r_pts', 'r_best', 'r_new', 'r_run', 'r_miss', 'w_side', 'pause', 'resume', 'redo', 'redoN', 'adset', 'privacy'];
 const RING = {
   ja: ["輪とり", "つるした輪を槍で取ります。輪は奥ほど低いので、少しずつ下ろしましょう。指を左右にすべらせると、槍が横へ動きます。突撃した後の輪は2点。3回外すと終わりです。", "{n}点", "最高 {n}点", "新記録！", "{n}走目", "外した数", "左右がずれていた。輪の側へ寄せよう。", "一時停止", "続ける", "広告を見て、やり直す", "やり直し {n}回", "広告の設定", "プライバシーポリシー"],
@@ -215,8 +216,8 @@ const RING = {
 
 export const DICT = Object.fromEntries(Object.entries(T).map(([l, a]) => {
   if (a.length !== KEYS.length) throw new Error(`lang ${l}: ${a.length}/${KEYS.length}`);
-  if (MORE[l]?.length !== MORE_KEYS.length || LAST[l]?.length !== LAST_KEYS.length || CREST[l]?.length !== CREST_KEYS.length || RING[l]?.length !== RING_KEYS.length) throw new Error(`lang ${l}: MORE`);
-  return [l, Object.fromEntries([...KEYS.map((k, i) => [k, a[i]]), ...MORE_KEYS.map((k, i) => [k, MORE[l][i]]), ...LAST_KEYS.map((k, i) => [k, LAST[l][i]]), ...CREST_KEYS.map((k, i) => [k, CREST[l][i]]), ...RING_KEYS.map((k, i) => [k, RING[l][i]])])];
+  if (MORE[l]?.length !== MORE_KEYS.length || LAST[l]?.length !== LAST_KEYS.length || CREST[l]?.length !== CREST_KEYS.length || RING[l]?.length !== RING_KEYS.length || !PLAY[l]) throw new Error(`lang ${l}: MORE`);
+  return [l, Object.fromEntries([...KEYS.map((k, i) => [k, a[i]]), ...MORE_KEYS.map((k, i) => [k, MORE[l][i]]), ...LAST_KEYS.map((k, i) => [k, LAST[l][i]]), ...CREST_KEYS.map((k, i) => [k, CREST[l][i]]), ...RING_KEYS.map((k, i) => [k, RING[l][i]]), ['play', PLAY[l]]])];
 }));
 
 export function matchLang(code) {

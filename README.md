@@ -13,6 +13,7 @@
 - シェアは、槍が砕けた瞬間を横から撮った1枚つき
 
 - 遊ぶ：https://techgymjp.github.io/joust/
+- Android 版：https://play.google.com/store/apps/details?id=jp.techgym.joust （Web 版の遊び方の画面にもリンクがある）
 - 公開：GitHub Pages（公開元は `main` ブランチの `/`）。ビルドは不要
 - 20言語（`src/lang.js`）。端末の言語で自動的に選び、遊び方の画面で変更。`?lang=ko` でも指定できる
 - 相手を選んで試す：`?foe=1`（見習い騎士）`?foe=2`（太っちょ男爵）`?foe=3`（赤い羽根の騎士）`?foe=4`（老騎士）`?foe=5`（黒い騎士）
